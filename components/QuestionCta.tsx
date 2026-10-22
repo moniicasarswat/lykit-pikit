@@ -152,7 +152,7 @@ export function QuestionCta({ onMore, onContinue, loading, className = "" }: Que
           onKeyUp={() => setPressed(false)}
           className={
             "relative z-[1] flex shrink-0 items-center justify-center whitespace-nowrap rounded-[20px] font-[family-name:var(--font-baloo)] text-lg font-bold leading-[normal] text-white outline-none transition-[width,background-color,box-shadow,transform] duration-300 ease-out active:bg-[var(--namegame-accent-dark)] " +
-            (contLoading ? "opacity-50 " : "") +
+            (contLoading ? "!bg-[#C7CC99] " : "") +
             (pressed ? "translate-y-[2px] scale-[0.985] " : "") +
             (cont ? "bg-[var(--namegame-accent-dark)]" : "bg-[var(--namegame-accent)]")
           }
@@ -169,7 +169,11 @@ export function QuestionCta({ onMore, onContinue, loading, className = "" }: Que
         </button>
 
         {/* The pill's edge is an inset shadow (1.5px, like the Secondary button), above "More" and below "Continue". */}
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[20px] shadow-[inset_0_0_0_1.5px_var(--namegame-accent)]" />
+        <span
+          aria-hidden="true"
+          // A disabled side must not keep an enabled-looking edge: it fades with the "Ask more" side; a disabled "Continue" is a solid pale olive that covers the edge under it.
+          className={"pointer-events-none absolute inset-0 rounded-[20px] shadow-[inset_0_0_0_1.5px_var(--namegame-accent)] transition-opacity duration-300 " + (moreLoading ? "opacity-50" : "")}
+        />
       </div>
     </div>
   );

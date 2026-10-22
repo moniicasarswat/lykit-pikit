@@ -78,7 +78,7 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const hasText = text.trim().length > 0;
-  const { listening, denied, unavailable, toggle } = useVoiceInput({ text, setText, maxLength: NOTE_MAX });
+  const { listening, denied, unavailable, toggle, getLevel } = useVoiceInput({ text, setText, maxLength: NOTE_MAX });
   const [boxRef, size] = useElementSize<HTMLDivElement>();
   // The mic always shows, even where the browser has no speech recognition; tapping it there says so.
   const showMic = true;
@@ -91,6 +91,11 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
   const height = useTween(expanded ? EXPANDED_HEIGHT + (lines - 1) * LINE_HEIGHT : COLLAPSED_HEIGHT, HEIGHT_MS);
   const [openLayout, setOpenLayout] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // While the mic is listening, the box follows the words as they are spoken: it scrolls to the newest text.
+  useLayoutEffect(() => {
+    const t = textareaRef.current;
+    if (listening && t) t.scrollTop = t.scrollHeight;
+  }, [text, listening]);
   // The field grows with what is typed, up to three full lines, and the box grows with it (no scrolling until then).
   useLayoutEffect(() => {
     const t = textareaRef.current;
@@ -144,7 +149,7 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
         <div
           ref={boxRef}
           className={
-            "flex rounded-2xl bg-white " +
+            "relative flex rounded-2xl bg-white " +
             (openLayout
               ? "flex-wrap items-center justify-end gap-x-3 gap-y-4 pb-4 pl-[66px] pr-6 pt-5"
               : "flex-nowrap items-center gap-3 pb-4 pl-[66px] pr-6 pt-4")
@@ -171,10 +176,12 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
               (openLayout ? "w-full" : "min-w-0 flex-1")
             }
           />
-          {/* Beside the mic: the voice meter while listening (the box has no voice note, unlike the entry screen). */}
-          {showMic && (
-            <div className={"h-8 min-w-0 flex-1 items-center " + (openLayout ? "flex" : "hidden")}>
-              {listening && <VoiceMeter className="w-full" />}
+          {/* Spacer: keeps the button on its own row, as before. */}
+          {showMic && <div className={"h-8 min-w-0 flex-1 " + (openLayout ? "block" : "hidden")} />}
+          {/* The voice meter while listening, along the bottom beside the mic, as in the entry screen's description box: it starts 72px from the left (past the mic) and stops before the button when there is one. */}
+          {listening && (
+            <div className={"absolute bottom-1 left-[72px] flex h-8 items-center " + (hasText ? "right-[210px]" : "right-6")}>
+              <VoiceMeter className="w-full" getLevel={getLevel} />
             </div>
           )}
           {/* Invisible (but still in the layout of the open box, so nothing shifts) until something is typed or spoken. */}

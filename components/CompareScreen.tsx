@@ -43,7 +43,7 @@ export function CompareScreen() {
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState(false);
   const [, startTransition] = useTransition();
-  const [selected, setSelected] = useState<StandoutKey | null>("fit");
+  const [selected, setSelected] = useState<StandoutKey | null>(null);
   // The Extension filter from the suggestions screen. It starts with the three endings the cards show; ticking or removing endings changes the domains on every card, and with none chosen no domain shows.
   const [filters, setFilters] = useState<FilterState>({ ...EMPTY_FILTERS, endings: [...DEFAULT_ENDINGS] });
 

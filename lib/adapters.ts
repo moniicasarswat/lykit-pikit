@@ -24,7 +24,7 @@ export function toNameCard(record: NameRecord, index: number, check?: DomainChec
     // Only generated names are drawn as suggestion cards; a typed-in name has no style there.
     style: (record.style === "Your name" ? "Coined" : record.style) as NameStyle,
     reasons: record.reasons ?? (["Added by you", "Checked for domains", "Compare it with the others"] as [string, string, string]),
-    brand: brandFor(record.name),
+    brand: brandFor(record.name, record.origin),
     domainChips: chips,
     cardState,
     arrangement: ARRANGEMENTS[index % ARRANGEMENTS.length],
@@ -32,7 +32,7 @@ export function toNameCard(record: NameRecord, index: number, check?: DomainChec
 }
 
 export function toCompareCard(record: NameRecord, endings: readonly string[] = DEFAULT_ENDINGS, check?: DomainCheck): CompareCardData {
-  const brand = brandFor(record.name);
+  const brand = brandFor(record.name, record.origin);
   const s = mockScores(record.name);
   const base = domainBase(record.name);
   // Ready: one row per ending with its result. Checking or failed: the same rows, but without a result yet.

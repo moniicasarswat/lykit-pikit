@@ -122,7 +122,7 @@ export function LoadMoreCta({ onTellUs, onLoadMore, loading = false, single = fa
           onKeyUp={() => setPressed(false)}
           className={
             "relative z-[1] flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl text-sm font-medium leading-5 text-white outline-none transition-[width,background-color,box-shadow,transform] duration-300 ease-out active:bg-[var(--namegame-accent-dark)] " +
-            (loading ? "opacity-50 " : "") +
+            (loading ? "!bg-[#C7CC99] " : "") +
             (pressed ? "translate-y-[2px] scale-[0.985] " : "") +
             (load ? "bg-[var(--namegame-accent-dark)]" : "bg-[var(--namegame-accent)]")
           }
@@ -141,7 +141,8 @@ export function LoadMoreCta({ onTellUs, onLoadMore, loading = false, single = fa
         {/* The pill's edge is an inset shadow (1.5px, like the small Secondary), above "Tell us" and below "Load more". */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_0_1.5px_var(--namegame-accent)]"
+          // A disabled pill must not keep an enabled-looking edge: it fades with the "Tell us" side; a disabled "Load more" is a solid pale olive that covers the edge under it.
+          className={"pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_0_1.5px_var(--namegame-accent)] transition-opacity duration-300 " + (loading ? "opacity-50" : "")}
         />
       </div>
     </div>

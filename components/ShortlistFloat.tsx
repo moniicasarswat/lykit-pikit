@@ -11,7 +11,7 @@ type ShortlistFloatProps = {
   /** The most names the shortlist can hold (FR-SHORT-1). */
   max: number;
   /** The look of a name (fill, colour, face): the same one its card has, so a name is dressed the same everywhere. */
-  brandFor: (name: string) => NameBrand;
+  brandFor: (name: string, origin?: "Generated" | "Yours") => NameBrand;
   onRemove: (name: string) => void;
   /** "Add own name": adds a name the user typed, tagged "Yours" (FR-BRG-2). */
   onAddOwn?: (name: string) => void;
@@ -51,8 +51,8 @@ function RemoveIcon({ className }: { className?: string }) {
  */
 export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCompare, comparing = false }: ShortlistFloatProps) {
   // The pill of a name: its pastel fill, colour and face.
-  const pillLook = (name: string): React.CSSProperties => {
-    const b = brandFor(name);
+  const pillLook = (name: string, origin: "Generated" | "Yours"): React.CSSProperties => {
+    const b = brandFor(name, origin);
     return {
       backgroundColor: b.fill,
       color: b.color,
@@ -223,7 +223,7 @@ export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCom
                       "flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-0.5 font-[family-name:var(--font-baloo)] text-[18px] font-medium leading-[29px] " +
                       c.pill
                     }
-                    style={pillLook(item.name)}
+                    style={pillLook(item.name, item.tag)}
                   >
                     {item.name}
                     <span className="sr-only"> ({item.tag})</span>
@@ -253,7 +253,7 @@ export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCom
             // above the bottom row. It lands in the middle of the round button (26px to the right, 34px + its height down).
             style={
               {
-                ...pillLook(f.entry.name),
+                ...pillLook(f.entry.name, f.entry.tag),
                 right: 44,
                 bottom: `calc(100% + 16px + ${f.offset}px)`,
                 "--fly-x": "26px",

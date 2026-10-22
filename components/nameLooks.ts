@@ -36,11 +36,25 @@ const CHOSEN: Record<string, NameBrand> = {
 /** Used for the names nobody chose a look for (for example names typed into the shortlist). */
 const POOL: NameBrand[] = [WHEAT, BERRY, INDIGO, TEAL, PLUM, TERRACOTTA, FOREST];
 
-/** The look of a name: the chosen one if there is one, otherwise one from the list by a fixed rule. */
-export function brandFor(name: string): NameBrand {
-  const chosen = CHOSEN[name];
-  if (chosen) return chosen;
+const BALOO = "var(--font-baloo), sans-serif"; // Baloo 2, the product's own face
+
+const hashOf = (name: string) => {
   let sum = 0;
   for (const ch of name.trim().toLowerCase()) sum = (sum * 31 + ch.charCodeAt(0)) % 100003;
-  return POOL[sum % POOL.length];
+  return sum;
+};
+
+/**
+ * The look of a name. A name the user added (origin "Yours") is always set in Baloo 2, in any colour from the list: the colour is picked
+ * at random for the name but kept the same for it on every screen. A name the app generated is dressed for the name itself: the look chosen
+ * for it if there is one, otherwise the face and colour that suit it from the list by a fixed rule (in the product the look comes with the name, FR-GEN).
+ */
+export function brandFor(name: string, origin: "Generated" | "Yours" = "Generated"): NameBrand {
+  if (origin === "Yours") {
+    const colours = POOL[hashOf(name) % POOL.length];
+    return { fill: colours.fill, color: colours.color, fontFamily: BALOO, fontWeight: 700 };
+  }
+  const chosen = CHOSEN[name];
+  if (chosen) return chosen;
+  return POOL[hashOf(name) % POOL.length];
 }

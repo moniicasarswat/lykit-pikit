@@ -20,14 +20,14 @@ export function useDelayedFlag(on: boolean, ms = 300) {
 }
 
 /**
- * One short line next to a button that is waiting. A `status` line says what is happening ("Reading your description");
- * an `error` line says what went wrong ("Something went wrong, try again"). Both are read out by screen readers.
+ * One short line next to a button. A `status` line says what is happening;
+ * an `error` line says what went wrong ("Something went wrong, try again"); a `warning` line (orange) asks for something else ("Tell us about your business..."). Both are read out by screen readers.
  */
-export function StatusLine({ tone = "status", children, className = "" }: { tone?: "status" | "error"; children: ReactNode; className?: string }) {
+export function StatusLine({ tone = "status", children, className = "" }: { tone?: "status" | "error" | "warning"; children: ReactNode; className?: string }) {
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={"text-center text-sm leading-5 " + (tone === "error" ? "text-[#B4432F]" : "text-[#95987D]") + " " + className}
+      className={"text-center text-sm leading-5 " + (tone === "error" ? "text-[#B4432F]" : tone === "warning" ? "text-[#E8870E]" : "text-[#95987D]") + " " + className}
     >
       {children}
     </p>

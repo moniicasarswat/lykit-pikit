@@ -143,7 +143,7 @@ export function SplitCtaButton({ onAnalyze, onGenerate, previewState, loading = 
         onKeyUp={() => setPressed(false)}
         className={
           "relative z-[1] flex shrink-0 items-center justify-center whitespace-nowrap rounded-2xl font-[family-name:var(--font-baloo)] text-xl font-bold leading-[27px] text-white outline-none transition-[width,background-color,box-shadow,transform] duration-300 ease-out active:bg-[var(--namegame-accent-dark)] " +
-          (generateLocked ? "opacity-50 " : "") +
+          (generateLocked ? "!bg-[#C7CC99] " : "") +
           (pressed ? "translate-y-[2px] scale-[0.985] " : "") +
           (analyze ? "w-[196px] " : "w-[303px] ") +
           (generate ? "bg-[var(--namegame-accent-dark)]" : "bg-[var(--namegame-accent)]")
@@ -165,7 +165,9 @@ export function SplitCtaButton({ onAnalyze, onGenerate, previewState, loading = 
       <span
         aria-hidden="true"
         className={
-          "pointer-events-none absolute inset-0 rounded-2xl transition-shadow duration-300 " +
+          "pointer-events-none absolute inset-0 rounded-2xl transition-[box-shadow,opacity] duration-300 " +
+          // A disabled side must not keep an enabled-looking edge: the edge fades with the "Analyze" side. A disabled "Generate names" is a solid pale olive that covers the edge under it.
+          (analyzeLocked ? "opacity-50 " : "") +
           (analyze
             ? "shadow-[inset_0_0_0_1.75px_#7F892E]"
             : "shadow-[inset_0_0_0_1.75px_#8F9A34]")

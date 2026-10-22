@@ -10,7 +10,7 @@ import { NameCard, type NameCardArrangement } from "@/components/NameCard";
 import { brandFor } from "@/components/nameLooks";
 import { QuestionLimitContext, QuestionLoadingContext } from "@/components/QuestionCta";
 import { ShortlistFloat } from "@/components/ShortlistFloat";
-import { StatusLine, useDelayedFlag } from "@/components/StatusLine";
+import { StatusLine } from "@/components/StatusLine";
 import { COLLAPSED_HEIGHT, SuggestionBox } from "@/components/SuggestionBox";
 import { Wordmark } from "@/components/Wordmark";
 import { toNameCard } from "@/lib/adapters";
@@ -118,8 +118,6 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   // Which button is waiting for a batch: Load more, or the side of a question screen's button that was pressed (the loading plan in docs/progress.md, sections 5 and 6).
   const [loadingSide, setLoadingSide] = useState<"load" | "continue" | "more" | null>(null);
   const [loadError, setLoadError] = useState(false);
-  // A batch made by adding a suggestion shows no "Making your next names" line (the button's own loading state is enough).
-  const [quietLoad, setQuietLoad] = useState(false);
   // The question the "Tell us" button opened (its id), and a short note when no question is left to ask.
   const [tellQuestion, setTellQuestion] = useState<number | null>(null);
   const [tellAsked, setTellAsked] = useState<1 | 2>(1);
@@ -135,7 +133,6 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
     const t = setTimeout(() => setNothingToAsk(false), 3500);
     return () => clearTimeout(t);
   }, [nothingToAsk]);
-  const slowLoad = useDelayedFlag(loadingSide !== null);
   const [comparing, startCompare] = useTransition();
 
   const go = (to: number) => {
@@ -148,14 +145,13 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   // Asks the provider for the next batch and slides it in (FR-SESS-6). The button that was pressed shows loading until the batch
   // is here, and the cards on screen stay as they are. One automatic retry, then a message; the batch number does not advance (FR-GEN-14, FR-SESS-5).
   // An open question screen closes when the batch arrives, or when it could not be made (the answer is kept either way).
-  const showNextBatch = async (side: "load" | "continue" | "more", source: BatchSource = "more", latest?: { notes?: string[]; filters?: FilterState; quiet?: boolean }) => {
+  const showNextBatch = async (side: "load" | "continue" | "more", source: BatchSource = "more", latest?: { notes?: string[]; filters?: FilterState }) => {
     if (leaving !== null || busy.current || loaded >= SESSION_BATCHES) {
       if (session?.pendingGate) setPendingGate(null);
       return;
     }
     busy.current = true;
     setLoadError(false);
-    setQuietLoad(!!latest?.quiet);
     setLoadingSide(side);
     try {
       // The batch is made with the visitor's suggestions, filters and answers; `latest` carries a suggestion or filter that was just added and is not in `session` yet.
@@ -225,7 +221,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
     if (!session) return "added";
     const notes = [...session.notes, text];
     setNotes(notes);
-    if (!session.pendingGate && !busy.current && leaving === null && loaded < SESSION_BATCHES) void showNextBatch("load", "change", { notes, quiet: true });
+    if (!session.pendingGate && !busy.current && leaving === null && loaded < SESSION_BATCHES) void showNextBatch("load", "change", { notes });
     return "added";
   };
 
@@ -396,7 +392,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
             ) : loadError ? (
               <StatusLine tone="error">Something went wrong, try again</StatusLine>
             ) : (
-              slowLoad && !quietLoad && <StatusLine>Making your next names</StatusLine>
+              null
             )}
           </div>
           <LoadMoreCta onLoadMore={loadMore} onTellUs={onTellUs ?? tellUs} loading={loadingSide !== null} single={tellCount >= 2} />

@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { MicButton } from "@/components/MicButton";
-import { StatusLine, useDelayedFlag } from "@/components/StatusLine";
+import { StatusLine } from "@/components/StatusLine";
 import { mockNameProvider } from "@/lib/providers/mock";
 import { withRetry } from "@/lib/providers/retry";
+import { looksUnrelated, UNRELATED_MESSAGE } from "@/lib/descriptionCheck";
 import { useSession } from "@/lib/session/SessionProvider";
 import { notchedBoxPath, useElementSize } from "@/components/notchedBox";
 import { SplitCtaButton } from "@/components/SplitCtaButton";
@@ -70,8 +71,15 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
     denied: micDenied,
     unavailable: voiceUnavailable,
     toggle: toggleVoice,
+    getLevel,
   } = useVoiceInput({ text, setText, maxLength: MAX_LENGTH });
   const [boxRef, boxSize] = useElementSize<HTMLDivElement>();
+  // While the mic is listening, the box follows the words as they are spoken: it scrolls to the newest text.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const t = textareaRef.current;
+    if (listening && t) t.scrollTop = t.scrollHeight;
+  }, [text, listening]);
 
   // A screen that needs a session sends a visitor with none here with ?note=start (FR-NAV-2).
   useEffect(() => {
@@ -83,8 +91,10 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
   // transition), so the button keeps its loading state all the way (the loading plan in docs/progress.md, sections 2 and 3).
   const [working, setWorking] = useState<"generate" | "own" | null>(null);
   const [failed, setFailed] = useState(false);
+  // The description is clearly not about a business, product or project: the message shows until the text changes.
+  const [unrelated, setUnrelated] = useState(false);
+  useEffect(() => setUnrelated(false), [text]);
   const [, startTransition] = useTransition();
-  const slow = useDelayedFlag(working === "generate");
 
   // While a request runs, the box and the mic are locked: the description is the request.
   const lockRef = useRef<HTMLDivElement>(null);
@@ -98,6 +108,11 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
     const description = text.trim();
     if (onGenerate) return onGenerate(description);
     if (busy.current) return;
+    // A description that is clearly not about naming anything gets a gentle message under the button and no batch (FR-DESC-9).
+    if (looksUnrelated(description)) {
+      setUnrelated(true);
+      return;
+    }
     busy.current = true;
     setFailed(false);
     setWorking("generate");
@@ -105,6 +120,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
       start("generate", description);
       // Batch 1 is made here, on this screen, so /suggestions opens already filled. One automatic retry, then the message (FR-GEN-14).
       addBatch(await withRetry(() => mockNameProvider.nextBatch({ batchNumber: 1, description })));
+      // The route change runs in a transition, so the button keeps its loading look until the names page has opened.
       startTransition(() => router.push("/suggestions"));
     } catch {
       setFailed(true);
@@ -116,6 +132,10 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
     const description = text.trim();
     if (onOwnName) return onOwnName(description);
     if (busy.current) return;
+    if (looksUnrelated(description)) {
+      setUnrelated(true);
+      return;
+    }
     busy.current = true;
     setFailed(false);
     setWorking("own");
@@ -142,7 +162,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
   return (
     <div className="flex min-h-screen flex-col justify-between px-4 py-8 font-[family-name:var(--font-inter)] sm:px-12">
       <header>
-        <span className="font-[family-name:var(--font-baloo)] text-[22px] font-medium leading-[30px] text-[#141A0A]">
+        <span className="inline-block font-[family-name:var(--font-baloo)] text-[22px] font-medium leading-[30px] text-[var(--namegame-accent)]">
           Lyk it? Pik it!
         </span>
       </header>
@@ -206,6 +226,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
             >
               <div className="absolute left-6 right-6 top-6 h-20">
                 <textarea
+                  ref={textareaRef}
                   readOnly={locked}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -242,7 +263,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
               {/* bottom row, beside the mic: the note, or the voice meter while listening */}
               <div className={"absolute bottom-1 right-6 flex h-8 items-center " + (showMic ? "left-[72px]" : "left-6")}>
                 {listening ? (
-                  <VoiceMeter className="w-full" />
+                  <VoiceMeter className="w-full" getLevel={getLevel} />
                 ) : (
                   showMic && (
                     // Wording from the Figma frame; FR-DESC-6 words it "Voice input is processed by your browser's speech service."
@@ -282,12 +303,8 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
             lockOther
           />
           {/* Under the button, out of the layout flow so a message never moves the page. */}
-          <div className="absolute left-0 right-0 top-full mt-3">
-            {failed ? (
-              <StatusLine tone="error">Something went wrong, try again</StatusLine>
-            ) : (
-              slow && working === "generate" && <StatusLine>Reading your description</StatusLine>
-            )}
+          <div className="absolute left-1/2 top-full mt-3 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2">
+            {unrelated ? <StatusLine tone="warning">{UNRELATED_MESSAGE}</StatusLine> : failed && <StatusLine tone="error">Something went wrong, try again</StatusLine>}
           </div>
         </div>
       </main>
