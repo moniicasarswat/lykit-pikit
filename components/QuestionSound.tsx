@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 10 of the question gate (PRD Appendix A, rows 10A and 10B, asked together: "How long should the name
+ * Question C4 (was screen 10) of the question gate (PRD Appendix A, row C4, one question with two controls: "How long should the name
  * be?" and "Set your naming rules"), in the version the product owner made in Figma: direction B "Syllable beads" with
  * the lever switches of direction G for the rules (frame 336:455 in the section "question10"). 10A is one answer out of
  * three cards, each with a bead picture of its rhythm; 10B is two lever switches. One answer is needed for 10A, so
@@ -172,7 +172,7 @@ export function QuestionSound({
   /** Starts with nothing picked and both rules off. */
   initialLength?: LengthKey | null;
   onContinue?: (answer: SoundAnswer) => void;
-  /** "More questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
+  /** "Ask more questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
   onMore?: (answer: SoundAnswer) => void;
 }) {
   const [length, setLength] = useState<LengthKey | null>(initialLength ?? null);

@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 3 of the question gate (PRD Appendix A, "Who is your primary audience?", pick one or more), in the
+ * Question A2 (was screen 3) of the question gate (PRD Appendix A, "Who is your primary audience?", pick one or more), in the
  * version the product owner picked: direction K3 "Polaroids on a line" from the Figma section "question3 cards"
  * (media timeline: vinyl, cassette, CD, phone along an Older to Younger string, B2B on a string of its own).
  *
@@ -240,7 +240,7 @@ export function QuestionAudience({
   /** Starts with nothing picked in the product. The review page starts from the Figma sample. */
   initialPicked?: AudienceKey[];
   onContinue?: (picked: AudienceKey[]) => void;
-  /** "More questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
+  /** "Ask more questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
   onMore?: (picked: AudienceKey[]) => void;
 }) {
   const [picked, setPicked] = useState<AudienceKey[]>(initialPicked ?? []);

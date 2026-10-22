@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 5 of the question gate (PRD Appendix A, "Where do you see this business in 5 years?", pick one), in
+ * Question A3 (was screen 5) of the question gate (PRD Appendix A, "Where do you see this business in 5 years?", pick one), in
  * the version the product owner picked: concept D "Front pages" from the Figma section "question5" (frames 234:89 and
  * 234:173). The user pictures the business five years from now as the front page of a newspaper and picks the
  * headline they want to read: Hyper-focused, Broad ecosystem or Geographic expansion (the option names and their
@@ -167,7 +167,7 @@ export function QuestionFuture({
   /** Starts with nothing picked. */
   initialPicked?: FutureKey | null;
   onContinue?: (picked: FutureKey) => void;
-  /** "More questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
+  /** "Ask more questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
   onMore?: (picked: FutureKey) => void;
 }) {
   const [picked, setPicked] = useState<FutureKey | null>(initialPicked ?? null);

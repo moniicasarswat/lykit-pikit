@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { CompareAddCard } from "@/components/CompareAddCard";
 import { CompareCard, type CompareCardData } from "@/components/CompareCard";
@@ -9,6 +9,9 @@ import { StandoutChip } from "@/components/CompareParts";
 import { EMPTY_FILTERS, FiltersBar, type FilterState } from "@/components/FiltersBar";
 import { Wordmark } from "@/components/Wordmark";
 import { toCompareCard } from "@/lib/adapters";
+import { useDomainChecks } from "@/lib/domainChecks";
+import { mockNameProvider } from "@/lib/providers/mock";
+import { withRetry } from "@/lib/providers/retry";
 import { shortlistRecords } from "@/lib/session/session";
 import { useSession } from "@/lib/session/SessionProvider";
 import { DEFAULT_ENDINGS, nameId, SHORTLIST_MAX } from "@/lib/types";
@@ -36,21 +39,24 @@ const STANDOUTS: { key: StandoutKey; title: string; score: (c: CompareCardData) 
  */
 export function CompareScreen() {
   const router = useRouter();
-  const { session, addOwn, removeFromShortlist } = useSession();
+  const { session, addOwn, addBatch, removeFromShortlist } = useSession();
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState(false);
+  const [, startTransition] = useTransition();
   const [selected, setSelected] = useState<StandoutKey | null>("fit");
   // The Extension filter from the suggestions screen. It starts with the three endings the cards show; ticking or removing endings changes the domains on every card, and with none chosen no domain shows.
   const [filters, setFilters] = useState<FilterState>({ ...EMPTY_FILTERS, endings: [...DEFAULT_ENDINGS] });
 
-  const names = useMemo(() => (session ? shortlistRecords(session).map((r) => toCompareCard(r, filters.endings)) : []), [session, filters.endings]);
+  const records = useMemo(() => (session ? shortlistRecords(session) : []), [session]);
+  // A name added here, or an ending added to the Extension, is checked now and its row reads "Checking" until it is done; names that came from the suggestions page are already known (lib/domainChecks).
+  const { checkFor, retryFor } = useDomainChecks(records.map((r) => r.name), filters.endings);
+  const names = records.map((r) => toCompareCard(r, filters.endings, checkFor(r.name)));
 
-  const leaders = useMemo(() => {
-    const out = {} as Record<StandoutKey, string[]>;
-    for (const s of STANDOUTS) {
-      const best = Math.max(...names.map(s.score));
-      out[s.key] = names.filter((n) => s.score(n) === best).map((n) => n.name);
-    }
-    return out;
-  }, [names]);
+  const leaders = {} as Record<StandoutKey, string[]>;
+  for (const s of STANDOUTS) {
+    const best = Math.max(...names.map(s.score));
+    leaders[s.key] = names.filter((n) => s.score(n) === best).map((n) => n.name);
+  }
 
   const lit = selected && names.length > 0 ? leaders[selected] : [];
 
@@ -67,7 +73,7 @@ export function CompareScreen() {
     const ro = new ResizeObserver(() => setPrevHeight(Math.round(last.getBoundingClientRect().height)));
     ro.observe(last);
     return () => ro.disconnect();
-  }, [names]);
+  }, [records.length]);
 
   if (!session) return null;
 
@@ -106,6 +112,7 @@ export function CompareScreen() {
               highlighted={lit.includes(n.name)}
               dimmed={selected !== null && names.length > 1 && !lit.includes(n.name)}
               // Removing a name is the same as unpicking it (FR-CMP-6). Compare stays open even with fewer than 2 names.
+              onRetryDomains={() => retryFor(n.name)}
               onRemove={() => removeFromShortlist(nameId(n.name))}
             />
           ))}
@@ -113,8 +120,21 @@ export function CompareScreen() {
             minHeight={prevHeight}
             full={names.length >= SHORTLIST_MAX}
             onAdd={(name) => addOwn(name) === "added"}
-            // Back to generating with everything kept (FR-CMP-7).
-            onGenerate={() => router.push("/suggestions")}
+            generating={generating}
+            generateError={generateError}
+            // Back to generating with everything kept (FR-CMP-7). A session that has no batch yet (the own-name flow) gets batch 1 first, here, so the names page opens filled; the button loads until it has opened.
+            onGenerate={async () => {
+              if (generating) return;
+              setGenerating(true);
+              setGenerateError(false);
+              try {
+                if (session.batches.length === 0) addBatch(await withRetry(() => mockNameProvider.nextBatch({ batchNumber: 1, description: session.description })));
+                startTransition(() => router.push("/suggestions"));
+              } catch {
+                setGenerateError(true);
+                setGenerating(false);
+              }
+            }}
           />
         </section>
       </div>

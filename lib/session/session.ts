@@ -1,4 +1,5 @@
 import { EMPTY_FILTERS, type FilterState } from "@/components/FiltersBar";
+import type { QuestionCategory } from "@/lib/questions";
 import { nameId, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
 
 /**
@@ -7,7 +8,12 @@ import { nameId, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
  */
 
 /** A question gate waiting to be answered: it runs after batch 3, 6, 9 and 12 (FR-Q-1), one question per gate. */
-export type Gate = { slot: 1 | 2 | 3 | 4; questionId: number };
+export type Gate = {
+  slot: 1 | 2 | 3 | 4;
+  questionId: number;
+  /** Which question of this gate is on screen: 1 or 2. At most two questions are asked at a time (the second has a single Continue button). Missing means 1. */
+  asked?: 1 | 2;
+};
 
 export type Session = {
   /** Random, for grouping events later. */
@@ -27,6 +33,12 @@ export type Session = {
   notes: string[];
   /** Question answers by question number. Stored only; they do not change the (made-up) names. */
   answers: Record<number, unknown>;
+  /** The category of the question the gate asked last: the next one comes from the category after it (A, B, C, A...). Null before the first. */
+  lastCategory?: QuestionCategory | null;
+  /** Batches shown since the last starting point: it counts toward the next question gate, which comes after 3. A batch made by a filter or a suggestion is a starting point (it resets this to 0 and does not count). Missing: batches % 3. */
+  sinceAnchor?: number;
+  /** How many ranked question gates have been asked (three at most). Missing: batches / 3. */
+  gatesAsked?: number;
   pendingGate: Gate | null;
 };
 
@@ -57,9 +69,24 @@ export function newSession(flow: Session["flow"], description: string | null): S
     filters: flow === "generate" ? SAMPLE_INFERRED_FILTERS : EMPTY_FILTERS,
     notes: [],
     answers: {},
+    lastCategory: null,
+    sinceAnchor: 0,
+    gatesAsked: 0,
     pendingGate: null,
   };
 }
+
+/** Why a batch was made: Load more (or the first batch), the batch after a question gate, or a filter applied or a suggestion added. */
+export type BatchSource = "more" | "gate" | "change";
+
+export const GATE_EVERY = 3; // a question gate comes after this many batches since the last starting point
+export const RANKED_GATES = 3; // the ranked question slots of a session (FR-Q-1); the descriptive slot 4 is not built
+
+export const sinceAnchorOf = (s: Pick<Session, "batches" | "sinceAnchor">) => s.sinceAnchor ?? s.batches.length % GATE_EVERY;
+export const gatesAskedOf = (s: Pick<Session, "batches" | "gatesAsked">) => s.gatesAsked ?? Math.floor(s.batches.length / GATE_EVERY);
+
+/** True when the visitor's next Load more should open a question gate: 3 batches since the last starting point and a ranked slot left. Whether a question is left to ask is decided by pickNextQuestion. */
+export const gateDue = (s: Pick<Session, "batches" | "sinceAnchor" | "gatesAsked">) => sinceAnchorOf(s) >= GATE_EVERY && gatesAskedOf(s) < RANKED_GATES;
 
 /** The records of a list of ids, skipping any the session does not know. */
 export const recordsOf = (session: Session, ids: string[]): NameRecord[] =>

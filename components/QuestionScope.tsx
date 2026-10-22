@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 2 of the question gate (PRD Appendix A, "Where will your business play?"), in the version the
+ * Question A1 (was screen 2) of the question gate (PRD Appendix A, "Where will your business play?"), in the version the
  * product owner picked: direction F "Chat quick replies" from the Figma section "question2" (frames 177:292, 177:316
  * and 177:346).
  *
@@ -276,7 +276,7 @@ export function QuestionScope({
   /** Starts with nothing picked, as in the product. */
   initialAnswer?: ScopeAnswer;
   onContinue?: (answer: ScopeAnswer) => void;
-  /** "More questions please!": not wired to anything yet. */
+  /** "Ask more questions please!": not wired to anything yet. */
   onMore?: (answer: ScopeAnswer) => void;
 }) {
   const [answer, setAnswer] = useState<ScopeAnswer>(initialAnswer);

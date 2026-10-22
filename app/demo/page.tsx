@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { CtaButton, type CtaState } from "@/components/CtaButton";
+import { LoadMoreCta } from "@/components/LoadMoreCta";
+import { QuestionCta } from "@/components/QuestionCta";
 import { MicButton, type MicButtonState } from "@/components/MicButton";
 import { SplitCtaButton, type SplitCtaState } from "@/components/SplitCtaButton";
 import { VoiceMeter } from "@/components/VoiceMeter";
@@ -22,12 +24,15 @@ const ctaStates: { state: CtaState; label: string }[] = [
   { state: "hovered", label: "Hovered" },
   { state: "pressed", label: "Pressed" },
   { state: "disabled", label: "Disabled" },
+  { state: "loading", label: "Loading" },
 ];
 
 const splitStates: { state: SplitCtaState; label: string }[] = [
   { state: "default", label: "Default" },
   { state: "analyze-hovered", label: "Hovering Analyze" },
   { state: "generate-hovered", label: "Hovering Generate names" },
+  { state: "loading", label: "Loading (Generate names)" },
+  { state: "analyze-loading", label: "Loading (Analyze)" },
 ];
 
 const arrangements: NameCardArrangement[] = ["chips-above-left", "chips-below-right", "chips-above-right"];
@@ -126,6 +131,36 @@ export default function Home() {
       </div>
     </section>
     <section className="flex flex-col items-center gap-6 pb-24 font-[family-name:var(--font-inter)]">
+      <h2 className="font-[family-name:var(--font-baloo)] text-[28px] font-bold leading-[38px] text-[#141A0A]">Load more button</h2>
+      <div className="flex flex-wrap items-start justify-center gap-10">
+        <div className="flex flex-col items-center gap-3">
+          <LoadMoreCta />
+          <span className="text-sm leading-5 text-[#95987D]">Default</span>
+        </div>
+        <div className="flex flex-col items-center gap-3">
+          <LoadMoreCta loading />
+          <span className="text-sm leading-5 text-[#95987D]">Loading (Load more)</span>
+        </div>
+      </div>
+    </section>
+    <section className="flex flex-col items-center gap-6 pb-24 font-[family-name:var(--font-inter)]">
+      <h2 className="font-[family-name:var(--font-baloo)] text-[28px] font-bold leading-[38px] text-[#141A0A]">Question button</h2>
+      <div className="flex flex-wrap items-start justify-center gap-10">
+        <div className="flex flex-col items-center gap-3">
+          <QuestionCta />
+          <span className="text-sm leading-5 text-[#95987D]">Default</span>
+        </div>
+        <div className="flex flex-col items-center gap-3">
+          <QuestionCta loading="continue" />
+          <span className="text-sm leading-5 text-[#95987D]">Loading (Continue)</span>
+        </div>
+        <div className="flex flex-col items-center gap-3">
+          <QuestionCta loading="more" />
+          <span className="text-sm leading-5 text-[#95987D]">Loading (More)</span>
+        </div>
+      </div>
+    </section>
+    <section className="flex flex-col items-center gap-6 pb-24 font-[family-name:var(--font-inter)]">
       <h2 className="font-[family-name:var(--font-baloo)] text-[28px] font-medium leading-[38px] text-[#141A0A]">Voice meter</h2>
       <div className="w-[576px] max-w-full rounded-2xl bg-white px-6 py-4 shadow-[0_8px_16px_rgba(20,26,10,0.12)]">
         <VoiceMeter className="w-full" />
@@ -145,6 +180,7 @@ export default function Home() {
         </div>
         <div className="flex w-[408px] max-w-full flex-col items-center gap-3">
           <CompareCard data={SAMPLE_COMPARE[4]} />
+          <CompareCard data={{ ...SAMPLE_COMPARE[3], scoring: true }} />
           <span className="text-sm leading-5 text-[#95987D]">Weak fit, one ending taken</span>
         </div>
       </div>

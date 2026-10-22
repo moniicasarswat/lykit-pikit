@@ -11,9 +11,13 @@ import { QUESTIONS, questionById } from "@/lib/questions";
  */
 export function QuestionsReview() {
   const [q, setQ] = useState(11);
-  // "More questions please!" asks the next question straight away (it starts from its first state). After the last
-  // question (11) there is none left, so nothing happens.
-  const more = () => setQ((cur) => (cur < QUESTIONS.length ? cur + 1 : cur));
+  // "Ask more questions please!" asks the next question in the list straight away (it starts from its first state). After the last
+  // one (C5) there is none left, so nothing happens.
+  const more = () =>
+    setQ((cur) => {
+      const i = QUESTIONS.findIndex((x) => x.id === cur);
+      return QUESTIONS[i + 1]?.id ?? cur;
+    });
   const current = questionById(q);
   return (
     <>
@@ -29,8 +33,8 @@ export function QuestionsReview() {
             type="button"
             onClick={() => setQ(item.id)}
             aria-pressed={q === item.id}
-            aria-label={item.label}
-            title={item.label}
+            aria-label={item.label + " · " + item.question}
+            title={item.label + " · " + item.question}
             className={
               "flex items-center gap-2 whitespace-nowrap rounded-full py-1.5 pl-2 pr-4 text-left font-[family-name:var(--font-inter)] text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--namegame-accent)] " +
               (q === item.id ? "bg-[var(--namegame-accent)] text-white" : "text-[#6B6F55] hover:bg-[#F1F3E6]")
@@ -38,9 +42,9 @@ export function QuestionsReview() {
           >
             <span
               aria-hidden
-              className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold " + (q === item.id ? "bg-white/25" : "bg-[#F1F3E6]")}
+              className={"flex h-5 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold " + (q === item.id ? "bg-white/25" : "bg-[#F1F3E6]")}
             >
-              {item.id}
+              {item.label}
             </span>
             {item.word}
           </button>

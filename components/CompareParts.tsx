@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { FailedIcon } from "@/components/FailedIcon";
+
 /**
  * The small pieces the Compare screen is built from (docs/03-PRD-humanized.md section 6.11, FR-CMP-1 to FR-CMP-9),
  * drawn from the Figma frame `Compare screen · all cards in the Milletly card design` (node 404:89). They are exported
@@ -27,6 +29,24 @@ export function Meter({ level, label }: { level: Level; label: string }) {
   );
 }
 
+/**
+ * The quiet stand-ins for a score that has not been worked out yet (a name just added, while it is being scored): the same
+ * size as the real meter and pill, so nothing moves when the real ones arrive.
+ */
+export function MeterPlaceholder() {
+  return (
+    <span aria-hidden="true" className="flex gap-[3px] motion-safe:animate-pulse">
+      {[1, 2, 3].map((i) => (
+        <span key={i} className="block h-1.5 w-[18px] rounded-[3px] bg-[#E3E6D6]" />
+      ))}
+    </span>
+  );
+}
+
+export function PillPlaceholder({ width = 64 }: { width?: number }) {
+  return <span aria-hidden="true" className="block h-[21px] rounded-full bg-[#ECEEE3] motion-safe:animate-pulse" style={{ width }} />;
+}
+
 /** A label above a value (a meter or a pill): the unit of the facts grid on a card. */
 export function Fact({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
@@ -43,10 +63,39 @@ export function ValuePill({ tone = "neutral", children }: { tone?: "good" | "neu
   return <span className={"inline-block rounded-full px-[11px] py-[3px] font-medium " + style}>{children}</span>;
 }
 
-export type DomainStatus = "available" | "taken";
+/** A result, or a check that has not finished: it is still running, or it failed (FR-CARD-3, FR-CARD-4). */
+export type DomainStatus = "available" | "taken" | "checking" | "failed";
 
-/** One full domain with its Free or Taken pill. Display only: no prices, no links (FR-CMP-4). */
-export function DomainRow({ domain, status }: { domain: string; status: DomainStatus }) {
+/**
+ * One full domain with its Free or Taken pill. Display only: no prices, no links (FR-CMP-4).
+ * While the check runs the pill reads "Checking"; if it failed an orange outlined triangle sits at the left end of the row and a bold olive "Retry" text button at the right end, and Retry runs the check again.
+ */
+export function DomainRow({ domain, status, onRetry }: { domain: string; status: DomainStatus; onRetry?: () => void }) {
+  if (status === "checking" || status === "failed") {
+    const pill = "rounded-lg border border-[#F0F1F3] bg-[#F0F1F3] px-[9px] py-0.5 text-[11px] font-medium leading-[13px] text-[#9AA0A6]";
+    return (
+      <li className="flex items-center justify-between">
+        <span className="flex items-center gap-2">
+          {status === "failed" && <FailedIcon className="h-3.5 w-3.5" />}
+          <span className="text-sm font-medium leading-[17px] text-[#B5B8A4]">{domain}</span>
+        </span>
+        {status === "checking" ? (
+          <span role="status" className={pill + " motion-safe:animate-pulse"}>
+            Checking
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={onRetry}
+            aria-label={"Couldn't check " + domain + ". Try again"}
+            className="rounded text-[13px] font-semibold leading-4 text-[var(--namegame-accent-dark)] outline-none hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--namegame-accent)]"
+          >
+            Retry
+          </button>
+        )}
+      </li>
+    );
+  }
   const free = status === "available";
   return (
     <li className="flex items-center justify-between">

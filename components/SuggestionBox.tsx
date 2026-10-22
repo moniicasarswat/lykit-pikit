@@ -44,9 +44,22 @@ function useTween(target: number, ms: number): number {
   return value;
 }
 
+/** The return key, drawn as a small arrow that goes down and turns left: Enter adds the suggestion. */
+function EnterKeyIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className="ml-2 h-4 w-4 shrink-0" aria-hidden="true">
+      <path d="M13 3v5.5a1.5 1.5 0 0 1-1.5 1.5H3m0 0 3-3m-3 3 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const hasTextNow = (t: string) => t.trim().length > 0;
+
 type SuggestionBoxProps = {
-  /** "Add suggestion" (was "I have my own name"): the second way into the shortlist (FR-BRG-2). */
-  onOwnName?: () => void;
+  /** "Add suggestion": saves the text as a note and asks for a new batch. */
+  onSubmit?: (text: string) => "added";
+  /** A batch is being made: the button shows the loading state and does nothing. */
+  busy?: boolean;
 };
 
 /**
@@ -56,8 +69,12 @@ type SuggestionBoxProps = {
  * the box as it is spoken) and the voice meter while listening, but not the "Your browser processes voice input" note. The "Add suggestion" button fades in once
  * something is typed or spoken. (The two note buttons from FR-NOTE-1 were removed at the product owner's request.)
  */
-export function SuggestionBox({ onOwnName }: SuggestionBoxProps) {
+export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
   const [text, setText] = useState("");
+  const submit = () => {
+    if (busy || !hasTextNow(text)) return;
+    if (onSubmit?.(text.trim()) === "added") setText("");
+  };
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const hasText = text.trim().length > 0;
@@ -110,11 +127,11 @@ export function SuggestionBox({ onOwnName }: SuggestionBoxProps) {
 
   return (
     // Only the visible box (and the mic) take the pointer; the empty part of the 112px frame above a closed box does not, so
-    // coming near a closed box does not open it. A floating field: it stays 64px above the bottom of the window, centred, and scrolls with nothing.
+    // coming near a closed box does not open it. A floating field: it stays 44px above the bottom of the window, centred, and scrolls with nothing.
     // The wrapper keeps the full height whether the box is open or not; the box is fixed to its bottom
     // edge and grows upward into the space above.
     <div
-      className="pointer-events-none fixed bottom-16 left-1/2 z-20 h-[112px] w-[calc(100%-2rem)] max-w-[702px] -translate-x-1/2"
+      className="pointer-events-none fixed bottom-11 left-1/2 z-20 h-[112px] w-[calc(100%-2rem)] max-w-[702px] -translate-x-1/2"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
@@ -138,6 +155,13 @@ export function SuggestionBox({ onOwnName }: SuggestionBoxProps) {
             ref={textareaRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            // Enter adds the suggestion (Shift + Enter would start a new line); not while an input method is composing text.
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
             maxLength={NOTE_MAX}
             rows={1}
             aria-label="Spill what you're looking for so the names are actually fire"
@@ -153,15 +177,18 @@ export function SuggestionBox({ onOwnName }: SuggestionBoxProps) {
               {listening && <VoiceMeter className="w-full" />}
             </div>
           )}
-          {/* Invisible (but still in the layout, so nothing shifts) until something is typed or spoken. */}
+          {/* Invisible (but still in the layout of the open box, so nothing shifts) until something is typed or spoken. */}
           <div
             className={
               "transition-[opacity,transform,visibility] duration-300 ease-out motion-reduce:transition-none " +
+              // In the one-line (closed) layout it takes no room, so the placeholder can use the whole row; it only keeps its place in the open layout.
+              (openLayout ? "" : "hidden ") +
               (hasText ? "visible translate-y-0 opacity-100" : "invisible translate-y-1 opacity-0")
             }
           >
-            <CtaButton variant="secondary" size="small" onClick={onOwnName} tabIndex={hasText ? 0 : -1}>
+            <CtaButton variant="secondary" size="small" loading={busy} onClick={submit} tabIndex={hasText ? 0 : -1}>
               Add suggestion
+              <EnterKeyIcon />
             </CtaButton>
           </div>
         </div>

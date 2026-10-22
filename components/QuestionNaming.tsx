@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 6 of the question gate (PRD Appendix A, "Which of these naming styles tastes right for your vision?",
+ * Question C1 (was screen 6) of the question gate (PRD Appendix A, "Which of these naming styles tastes right for your vision?",
  * pick up to 2), in the version the product owner picked: direction N "Mocktail glass" from the Figma section
  * "question6" (frame 268:140 and its neighbours). The five styles are cards on both sides of an empty glass. Each pick
  * fills the glass with the style's colour and adds the style's topping; two picks give two colours that blend from
@@ -359,7 +359,7 @@ export function QuestionNaming({
   initialPicked?: NamingKey[];
   /** Founder and origin names are free text: the caller must never log them (PRD Appendix A). */
   onContinue?: (picked: NamingKey[], founderAndOrigin: string) => void;
-  /** "More questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
+  /** "Ask more questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
   onMore?: (picked: NamingKey[], founderAndOrigin: string) => void;
 }) {
   const [order, setOrder] = useState<NamingKey[]>(initialPicked ?? []);

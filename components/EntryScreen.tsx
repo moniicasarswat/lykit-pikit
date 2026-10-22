@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { MicButton } from "@/components/MicButton";
+import { StatusLine, useDelayedFlag } from "@/components/StatusLine";
 import { mockNameProvider } from "@/lib/providers/mock";
+import { withRetry } from "@/lib/providers/retry";
 import { useSession } from "@/lib/session/SessionProvider";
 import { notchedBoxPath, useElementSize } from "@/components/notchedBox";
 import { SplitCtaButton } from "@/components/SplitCtaButton";
@@ -36,6 +38,10 @@ const PEN_PATHS = [
   "M89.0 20.3L93.3 19.5L93.8 12.5L93.3 19.3L98.5 19.5L93.3 19.8L93.0 27.5L93.3 28.5L94.5 29.0L97.3 28.3L102.5 25.0L97.3 28.3L94.5 29.0L93.5 28.8L93.0 27.5L93.0 20.5L93.5 19.5L89.8 20.3",
 ];
 
+// The description typed so far. A module variable, so it survives moving to the names page or Compare and back to this screen,
+// and is gone after a refresh (the page loads again and the module starts empty).
+let draftDescription = "";
+
 type EntryScreenProps = {
   /** Replaces the default for "Generate names" (start a session, show batch 1 on /suggestions). */
   onGenerate?: (description: string) => void;
@@ -54,7 +60,10 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
   const router = useRouter();
   const { start, addBatch } = useSession();
   const [note, setNote] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draftDescription);
+  useEffect(() => {
+    draftDescription = text;
+  }, [text]);
   const [active, setActive] = useState(0);
   const {
     listening,
@@ -70,23 +79,48 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
   }, []);
 
   const busy = useRef(false);
+  // Which button was pressed and is working. It stays set until the next screen has opened (the route change runs in a
+  // transition), so the button keeps its loading state all the way (the loading plan in docs/progress.md, sections 2 and 3).
+  const [working, setWorking] = useState<"generate" | "own" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [, startTransition] = useTransition();
+  const slow = useDelayedFlag(working === "generate");
+
+  // While a request runs, the box and the mic are locked: the description is the request.
+  const lockRef = useRef<HTMLDivElement>(null);
+  const locked = working !== null;
+  useEffect(() => {
+    if (lockRef.current) lockRef.current.inert = locked;
+  }, [locked]);
+
   // Both paths need the description first (20 characters or more), so the comparison can be read against the business.
   const generate = async () => {
     const description = text.trim();
     if (onGenerate) return onGenerate(description);
     if (busy.current) return;
     busy.current = true;
-    start("generate", description);
-    addBatch(await mockNameProvider.nextBatch({ batchNumber: 1, description }));
-    router.push("/suggestions");
+    setFailed(false);
+    setWorking("generate");
+    try {
+      start("generate", description);
+      // Batch 1 is made here, on this screen, so /suggestions opens already filled. One automatic retry, then the message (FR-GEN-14).
+      addBatch(await withRetry(() => mockNameProvider.nextBatch({ batchNumber: 1, description })));
+      startTransition(() => router.push("/suggestions"));
+    } catch {
+      setFailed(true);
+      setWorking(null);
+      busy.current = false;
+    }
   };
   const ownNames = () => {
     const description = text.trim();
     if (onOwnName) return onOwnName(description);
     if (busy.current) return;
     busy.current = true;
+    setFailed(false);
+    setWorking("own");
     start("own", description);
-    router.push("/compare");
+    startTransition(() => router.push("/compare"));
   };
 
   const empty = text === "";
@@ -172,11 +206,12 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
             >
               <div className="absolute left-6 right-6 top-6 h-20">
                 <textarea
+                  readOnly={locked}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   maxLength={MAX_LENGTH}
                   aria-label="Tell us about your business"
-                  className="absolute inset-0 h-full w-full resize-none bg-transparent text-base leading-6 text-[#3F4636] outline-none"
+                  className="namegame-scroll absolute inset-0 h-full w-full resize-none bg-transparent text-base leading-6 text-[#3F4636] outline-none"
                 />
                 {empty && (
                   <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -218,7 +253,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
             </div>
           </div>
           {showMic && (
-            <div className="absolute -bottom-1 -left-1">
+            <div ref={lockRef} className="absolute -bottom-1 -left-1">
               <MicButton listening={listening} onClick={toggleVoice} />
             </div>
           )}
@@ -236,14 +271,24 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
         {/* The 2-in-1 button waits out of sight until the description reaches the minimum length. */}
         <div
           className={
-            "transition-[opacity,transform,visibility] duration-500 ease-out motion-reduce:transition-none " +
+            "relative transition-[opacity,transform,visibility] duration-500 ease-out motion-reduce:transition-none " +
             (ready ? "visible translate-y-0 opacity-100" : "invisible translate-y-2 opacity-0")
           }
         >
           <SplitCtaButton
             onGenerate={generate}
             onAnalyze={ownNames}
+            loading={working === "generate" ? "generate" : working === "own" ? "analyze" : false}
+            lockOther
           />
+          {/* Under the button, out of the layout flow so a message never moves the page. */}
+          <div className="absolute left-0 right-0 top-full mt-3">
+            {failed ? (
+              <StatusLine tone="error">Something went wrong, try again</StatusLine>
+            ) : (
+              slow && working === "generate" && <StatusLine>Reading your description</StatusLine>
+            )}
+          </div>
         </div>
       </main>
 

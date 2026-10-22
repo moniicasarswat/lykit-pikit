@@ -597,7 +597,28 @@ body {
   display: none;
 }
 
-/* Suggestions page: a new batch of cards slides in from the right while the older batch slides out to the left (FR-SESS-6). */
+/* Suggestions page: the older batch slides out to the left while a NEW batch pops out of the background: each card grows from a
+   little smaller and faded to full size with a small overshoot, one by one in a random order, and only once the older batch has left (each card's delay is set on it as --pop-delay) (FR-SESS-6). Going back and forth between
+   batches already loaded still slides (batch-in, batch-in-left). */
+@keyframes batch-pop {
+  from { transform: scale(0.82); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+/* The card pops in two steps. First only the name boxes pop, one by one (--pop-delay on the card); then, once the last name box
+   is up, the chips area and the reasons panel (with its pointer) rise out of the name box: they start behind it, moved toward it
+   and a little smaller, and grow to their place (--rise-delay, --rise-y and --rise-origin are set on the card). Only the
+   individual properties `scale` and `translate` are animated, so the pointer keeps its 45 degree turn. */
+@keyframes card-rise {
+  from { translate: 0 var(--rise-y, 0px); scale: 0.7; opacity: 0; }
+  to { translate: 0 0; scale: 1; opacity: 1; }
+}
+.batch-pop .card-name { animation: batch-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--pop-delay, 0ms); }
+.batch-pop .card-rise {
+  animation: card-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
+  transform-origin: var(--rise-origin, center);
+  z-index: 5; /* behind the name box (z-10) while rising, so the parts come out of it */
+}
 @keyframes batch-in {
   from { transform: translateX(110%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
@@ -619,5 +640,5 @@ body {
 .batch-in { animation: batch-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .batch-out { animation: batch-out 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .batch-in, .batch-out, .batch-in-left, .batch-out-right { animation-duration: 1ms; }
+  .batch-in, .batch-out, .batch-in-left, .batch-out-right, .batch-pop .card-name, .batch-pop .card-rise { animation-duration: 1ms; animation-delay: 0ms !important; }
 }

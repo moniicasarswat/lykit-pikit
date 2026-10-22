@@ -17,6 +17,8 @@ type ShortlistFloatProps = {
   onAddOwn?: (name: string) => void;
   /** "Compare": opens the compare screen with the picked names (not built yet). Needs at least two names (FR-SHORT-6). */
   onCompare?: () => void;
+  /** The Compare screen is opening: "Start comparing" shows the loading state. */
+  comparing?: boolean;
 };
 
 /** The wait, in milliseconds, between one part of the stack and the next when it opens. */
@@ -47,7 +49,7 @@ function RemoveIcon({ className }: { className?: string }) {
  * a pill when it is hovered or focused. The round button at the bottom (a down arrow) folds the stack away and back.
  * The design has no Compare button, so there is none here yet (FR-SHORT-6).
  */
-export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCompare }: ShortlistFloatProps) {
+export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCompare, comparing = false }: ShortlistFloatProps) {
   // The pill of a name: its pastel fill, colour and face.
   const pillLook = (name: string): React.CSSProperties => {
     const b = brandFor(name);
@@ -139,7 +141,7 @@ export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCom
     <aside
       ref={ref}
       aria-label="Your shortlist"
-      className="fixed bottom-16 right-8 z-30 flex flex-col items-end gap-2"
+      className="fixed bottom-11 right-8 z-30 flex flex-col items-end gap-2"
     >
       {/* The page fades back while the stack is open: a see-through layer in the page grey washes it out. It only paints (the
           pointer goes through it, so hover effects keep working; taps are caught separately, see above) and fades in and out. */}
@@ -271,6 +273,7 @@ export function ShortlistFloat({ items, max, brandFor, onRemove, onAddOwn, onCom
             <CtaButton
               size="small"
               onClick={onCompare}
+              loading={comparing}
               disabled={items.length < 2}
               title={items.length < 2 ? "Add at least 2 names to compare" : undefined}
             >

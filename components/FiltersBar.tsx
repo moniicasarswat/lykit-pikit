@@ -141,6 +141,7 @@ function FilterMenu({
   draft,
   setDraft,
   onApply,
+  applyDisabled = false,
   changed,
   active,
   setActive,
@@ -148,6 +149,8 @@ function FilterMenu({
   draft: FilterState;
   setDraft: (f: FilterState) => void;
   onApply: () => void;
+  /** A batch is being made: Apply does nothing until it is here. */
+  applyDisabled?: boolean;
   /** The category showing on the right (set from the menu's left column or by tapping a chip). */
   active: Category;
   setActive: (c: Category) => void;
@@ -337,7 +340,7 @@ function FilterMenu({
               (changed ? "visible opacity-100" : "invisible opacity-0")
             }
           >
-            <CtaButton variant="secondary" size="small" onClick={onApply} tabIndex={changed ? 0 : -1}>
+            <CtaButton variant="secondary" size="small" onClick={onApply} disabled={applyDisabled} tabIndex={changed ? 0 : -1}>
               Apply
             </CtaButton>
           </div>
@@ -456,10 +459,12 @@ type FiltersBarProps = {
   align?: "start" | "center";
   /** Show only the Extension dropdown and its ending chips (used on the Compare screen). */
   only?: "extension";
+  /** A batch is being made: the Apply button of the Filters dialog is disabled. */
+  busy?: boolean;
   className?: string;
 };
 
-export function FiltersBar({ value, onChange, fixedChips = [], trailing, align = "start", only, className = "" }: FiltersBarProps) {
+export function FiltersBar({ value, onChange, fixedChips = [], trailing, align = "start", only, busy = false, className = "" }: FiltersBarProps) {
   const [open, setOpen] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
   const [extraEndings, setExtraEndings] = useState<string[]>([]);
@@ -583,7 +588,7 @@ export function FiltersBar({ value, onChange, fixedChips = [], trailing, align =
           Filters
           <CaretIcon up={open} className="h-3 w-3 text-[var(--namegame-accent-dark)]" />
         </button>
-        {open && <FilterMenu draft={draft} setDraft={setDraft} onApply={apply} changed={changed} active={category} setActive={setCategory} />}
+        {open && <FilterMenu draft={draft} setDraft={setDraft} onApply={apply} applyDisabled={busy} changed={changed} active={category} setActive={setCategory} />}
       </div>
       )}
 

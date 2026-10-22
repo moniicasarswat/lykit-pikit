@@ -16,6 +16,8 @@ export function CompareAddCard({
   full,
   onAdd,
   onGenerate,
+  generating = false,
+  generateError = false,
   minHeight,
 }: {
   /** The shortlist already has the most names it can hold, so adding is off. */
@@ -23,6 +25,10 @@ export function CompareAddCard({
   /** Returns false when the name could not be added (empty, or already there). */
   onAdd: (name: string) => boolean;
   onGenerate?: () => void;
+  /** Generate names is working (the names page is opening): the button shows the loading state. */
+  generating?: boolean;
+  /** Generating failed: a line under the button says so; pressing it again retries. */
+  generateError?: boolean;
   /** The height of the card just before this one, so this card is never shorter than it. */
   minHeight?: number;
 }) {
@@ -93,9 +99,14 @@ export function CompareAddCard({
         )}
       </form>
       <span className="-my-2 text-[13px] leading-4 text-[#95987D]">or</span>
-      <CtaButton type="button" variant="primary" size="small" onClick={onGenerate}>
+      <CtaButton type="button" variant="primary" size="small" loading={generating} onClick={onGenerate}>
         Generate names
       </CtaButton>
+      {generateError && (
+        <p role="alert" className="-mt-1 text-center text-xs leading-4 text-[#B4432F]">
+          Something went wrong, try again
+        </p>
+      )}
     </section>
   );
 }

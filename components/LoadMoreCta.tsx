@@ -2,9 +2,15 @@
 
 import { useState } from "react";
 
+import { CtaButton, LoadingBar } from "@/components/CtaButton";
+
 type LoadMoreCtaProps = {
   onTellUs?: () => void;
   onLoadMore?: () => void;
+  /** Loading state: "Load more" is disabled (faded, no shadow) and shows the travelling wavy bar; "Tell us" stays live. */
+  loading?: boolean;
+  /** Without "Tell us": a single, normal small primary button "Load more" (once the two questions of this batch have been asked). */
+  single?: boolean;
   className?: string;
 };
 
@@ -25,12 +31,20 @@ const HEIGHT = 36;
  * "Tell us more about your business" and makes room for "Load more" beside it. Sizes follow the small CTAs
  * (Inter Medium 14px, 36px high, 12px corners). "Tell us" has no screen to open yet.
  */
-export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCtaProps) {
+export function LoadMoreCta({ onTellUs, onLoadMore, loading = false, single = false, className = "" }: LoadMoreCtaProps) {
   const [hover, setHover] = useState<Zone>(null);
   const [pressed, setPressed] = useState(false);
   const tell = hover === "tell";
-  const load = hover === "load";
+  const load = hover === "load" && !loading;
   const total = tell ? TELL_OPEN + LOAD_VISIBLE_OPEN : TELL_SHORT + LOAD;
+
+  if (single) {
+    return (
+      <CtaButton size="small" loading={loading} onClick={onLoadMore} className={className}>
+        Load more
+      </CtaButton>
+    );
+  }
 
   return (
     <div
@@ -42,9 +56,11 @@ export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCt
         aria-hidden="true"
         className={
           "pointer-events-none absolute top-0 rounded-xl transition-[left,width,box-shadow] duration-300 ease-out " +
-          (pressed
-            ? "shadow-[0_6px_10px_-6px_rgba(20,26,10,0.3)]"
-            : "shadow-[0_14px_22px_-10px_rgba(20,26,10,0.35)]")
+          (loading
+            ? "shadow-none"
+            : pressed
+              ? "shadow-[0_6px_10px_-6px_rgba(20,26,10,0.3)]"
+              : "shadow-[0_14px_22px_-10px_rgba(20,26,10,0.35)]")
         }
         style={{
           height: HEIGHT,
@@ -64,6 +80,7 @@ export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCt
       >
         <button
           type="button"
+          disabled={loading}
           onClick={onTellUs}
           // The full name is always on offer to screen readers, even while the button is short.
           aria-label="Tell us more about your business"
@@ -71,7 +88,7 @@ export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCt
           onFocus={() => setHover("tell")}
           onBlur={() => setHover(null)}
           className={
-            "flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-white pl-4 text-sm font-medium leading-5 outline-none transition-[width,padding,color,background-color] duration-300 ease-out active:bg-[rgba(143,154,52,0.28)] text-[var(--namegame-accent-dark)]"
+            "flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-white pl-4 text-sm font-medium leading-5 outline-none transition-[width,padding,color,background-color] duration-300 ease-out active:bg-[rgba(143,154,52,0.28)] text-[var(--namegame-accent-dark)] " + (loading ? "opacity-50" : "")
           }
           style={{ width: tell ? TELL_OPEN : TELL_SHORT, paddingRight: tell ? 16 : 8 }}
         >
@@ -89,6 +106,8 @@ export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCt
 
         <button
           type="button"
+          disabled={loading}
+          aria-busy={loading || undefined}
           onClick={onLoadMore}
           onMouseEnter={() => setHover("load")}
           onFocus={() => setHover("load")}
@@ -103,12 +122,20 @@ export function LoadMoreCta({ onTellUs, onLoadMore, className = "" }: LoadMoreCt
           onKeyUp={() => setPressed(false)}
           className={
             "relative z-[1] flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl text-sm font-medium leading-5 text-white outline-none transition-[width,background-color,box-shadow,transform] duration-300 ease-out active:bg-[var(--namegame-accent-dark)] " +
+            (loading ? "opacity-50 " : "") +
             (pressed ? "translate-y-[2px] scale-[0.985] " : "") +
             (load ? "bg-[var(--namegame-accent-dark)]" : "bg-[var(--namegame-accent)]")
           }
           style={{ width: tell ? LOAD_OPEN : LOAD }}
         >
-          Load more
+          {loading ? (
+            <>
+              <span className="invisible">Load more</span>
+              <LoadingBar inset="inset-x-5" />
+            </>
+          ) : (
+            "Load more"
+          )}
         </button>
 
         {/* The pill's edge is an inset shadow (1.5px, like the small Secondary), above "Tell us" and below "Load more". */}

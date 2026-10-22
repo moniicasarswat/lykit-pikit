@@ -1,4 +1,4 @@
-import { DomainRow, Fact, Meter, ValuePill, type DomainStatus, type Level, type NameLook } from "@/components/CompareParts";
+import { DomainRow, Fact, Meter, MeterPlaceholder, PillPlaceholder, ValuePill, type DomainStatus, type Level, type NameLook } from "@/components/CompareParts";
 
 export type CompareOrigin = "Generated" | "Yours";
 
@@ -15,6 +15,8 @@ export type CompareCardData = {
   memorable: Level;
   length: string;
   wordCommonality: string;
+  /** The pointers are still being worked out: the card shows quiet placeholders in their place until they are ready. */
+  scoring?: boolean;
 };
 
 /**
@@ -28,8 +30,11 @@ export function CompareCard({
   highlighted = false,
   dimmed = false,
   onRemove,
+  onRetryDomains,
 }: {
   data: CompareCardData;
+  /** Runs this name's failed domain checks again (FR-CARD-4). */
+  onRetryDomains?: () => void;
   highlighted?: boolean;
   /** Lightened when another name leads the selected standout. */
   dimmed?: boolean;
@@ -65,7 +70,7 @@ export function CompareCard({
           <>
             <ul aria-label="Domains" className="flex flex-col gap-1.5">
               {data.domains.map((d) => (
-                <DomainRow key={d.domain} domain={d.domain} status={d.status} />
+                <DomainRow key={d.domain} domain={d.domain} status={d.status} onRetry={onRetryDomains} />
               ))}
             </ul>
             <hr className="border-0 border-t border-[#E3E6D6]" />
@@ -73,25 +78,21 @@ export function CompareCard({
         )}
         <div className="flex flex-wrap gap-x-4 gap-y-3">
           <Fact label="Easy to say">
-            <Meter level={data.easyToSay} label="Easy to say" />
+            {data.scoring ? <MeterPlaceholder /> : <Meter level={data.easyToSay} label="Easy to say" />}
           </Fact>
           <Fact label="Fit to business">
-            <Meter level={data.fit} label="Fit to business" />
+            {data.scoring ? <MeterPlaceholder /> : <Meter level={data.fit} label="Fit to business" />}
           </Fact>
           <Fact label="Memorable">
-            <Meter level={data.memorable} label="Memorable" />
+            {data.scoring ? <MeterPlaceholder /> : <Meter level={data.memorable} label="Memorable" />}
           </Fact>
         </div>
         <div className="flex flex-wrap items-end gap-x-2 gap-y-3">
           <Fact label="Length">
-            <span>
-              <ValuePill tone="good">{data.length}</ValuePill>
-            </span>
+            <span>{data.scoring ? <PillPlaceholder width={72} /> : <ValuePill tone="good">{data.length}</ValuePill>}</span>
           </Fact>
           <Fact label="Word commonality">
-            <span>
-              <ValuePill>{data.wordCommonality}</ValuePill>
-            </span>
+            <span>{data.scoring ? <PillPlaceholder width={64} /> : <ValuePill>{data.wordCommonality}</ValuePill>}</span>
           </Fact>
           <button
             type="button"

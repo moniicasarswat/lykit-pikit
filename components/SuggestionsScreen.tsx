@@ -1,26 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { BatchDots } from "@/components/BatchDots";
-import { FilterChip } from "@/components/FilterChip";
-import { FiltersBar } from "@/components/FiltersBar";
+import { FiltersBar, type FilterState } from "@/components/FiltersBar";
 import { LoadMoreCta } from "@/components/LoadMoreCta";
 import { NameCard, type NameCardArrangement } from "@/components/NameCard";
 import { brandFor } from "@/components/nameLooks";
+import { QuestionLimitContext, QuestionLoadingContext } from "@/components/QuestionCta";
 import { ShortlistFloat } from "@/components/ShortlistFloat";
+import { StatusLine, useDelayedFlag } from "@/components/StatusLine";
 import { COLLAPSED_HEIGHT, SuggestionBox } from "@/components/SuggestionBox";
 import { Wordmark } from "@/components/Wordmark";
 import { toNameCard } from "@/lib/adapters";
+import { useDomainChecks } from "@/lib/domainChecks";
 import { mockNameProvider } from "@/lib/providers/mock";
-import { gateSlotAfter, nextUnanswered, questionById } from "@/lib/questions";
-import { recordsOf } from "@/lib/session/session";
+import { withRetry } from "@/lib/providers/retry";
+import { pickNextQuestion, questionById } from "@/lib/questions";
+import { gateDue, gatesAskedOf, recordsOf, type BatchSource } from "@/lib/session/session";
 import { useSession } from "@/lib/session/SessionProvider";
-import { nameId, SESSION_BATCHES, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
+import { BATCH_SIZE, DEFAULT_ENDINGS, nameId, SESSION_BATCHES, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
 
 const SLIDE_MS = 500; // how long the older batch takes to slide out (keep in step with .batch-out in globals.css)
-const FIELD_BOTTOM = 64; // the note box floats this far above the bottom of the window
+const INTRO_MS = 150; // the first batch has no older batch to wait for: its first name box pops after this short pause
+const POP_STEP_MS = 160; // the gap between one new card popping out and the next
+const POP_MS = 520; // how long one name box takes to pop (keep in step with .batch-pop in globals.css)
+const RISE_STEP_MS = 80; // the gap between one card's chips and reasons rising out of its name box and the next card's
+const RISE_MS = 560; // how long they take to rise (keep in step with .card-rise in globals.css)
+// The session whose first batch has already popped in on this page. A module variable: it survives moving to Compare and back (no replay), and a refresh starts it over.
+let introPlayedFor: string | null = null;
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const FIELD_BOTTOM = 44; // the note box floats this far above the bottom of the window
 const CTA_GAP = 24; // clear space between the top of the note box and the floating CTA above it
 
 // Where the header sits inside the 410x338 box each card occupies in the Figma stage (x is the same for all).
@@ -70,12 +82,17 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   const { session, setView, addBatch, toggleShortlist, addOwn, removeFromShortlist, setFilters, setNotes, setAnswer, setPendingGate } = useSession();
   const [limitMessage, setLimitMessage] = useState(false);
   const [leaving, setLeaving] = useState<{ batch: number; dir: "left" | "right" } | null>(null); // the batch sliding out, and which way
+  // A new batch pops out of the background, but only once the old one has left, and its cards pop one by one in a random order.
+  // `order[i]` is the place of card i in that order (0 first).
+  const [pop, setPop] = useState<{ order: number[]; intro?: boolean } | null>(null);
   const busy = useRef(false);
 
   const batches = session ? session.batches.map((ids) => recordsOf(session, ids)) : [];
   const loaded = batches.length;
   const view = session?.view ?? 0;
   const batch = batches[view - 1] ?? [];
+  // The domain check of every name shown so far: a card reads "Checking domains" until its own check is done (FR-CARD-3).
+  const { checkFor, retryFor } = useDomainChecks(batches.flat().map((r) => r.name), DEFAULT_ENDINGS);
 
   useEffect(() => {
     if (leaving === null) return;
@@ -83,57 +100,141 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
     return () => clearTimeout(t);
   }, [leaving]);
 
-  // A session started with names the user already has (the own-name flow) has no batch yet: bring in batch 1 when this page opens.
-  const description = session?.description ?? null;
+  // The first batch pops in the same way as every later one, when this page opens on it: there is no older batch to wait for, so
+  // the name boxes start after a short pause. Not on the review page (/questions), and not again when coming back from Compare.
+  useIsoLayoutEffect(() => {
+    if (!session || !underlayId || loaded !== 1 || view !== 1 || introPlayedFor === session.id) return;
+    introPlayedFor = session.id;
+    setPop({ order: Array.from({ length: BATCH_SIZE }, (_, i) => i).sort(() => Math.random() - 0.5), intro: true });
+  }, [session, underlayId, loaded, view]);
+
   useEffect(() => {
-    if (!session || session.batches.length > 0 || busy.current) return;
-    busy.current = true;
-    mockNameProvider.nextBatch({ batchNumber: 1, description }).then((b) => {
-      addBatch(b);
-      busy.current = false;
-    });
-  }, [session, description, addBatch]);
+    if (pop === null) return;
+    const t = setTimeout(() => setPop(null), (pop.intro ? INTRO_MS : SLIDE_MS) + (pop.order.length - 1) * POP_STEP_MS + POP_MS + (pop.order.length - 1) * RISE_STEP_MS + RISE_MS);
+    return () => clearTimeout(t);
+  }, [pop]);
+
+  const description = session?.description ?? null;
+  // Which button is waiting for a batch: Load more, or the side of a question screen's button that was pressed (the loading plan in docs/progress.md, sections 5 and 6).
+  const [loadingSide, setLoadingSide] = useState<"load" | "continue" | "more" | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  // A batch made by adding a suggestion shows no "Making your next names" line (the button's own loading state is enough).
+  const [quietLoad, setQuietLoad] = useState(false);
+  // The question the "Tell us" button opened (its id), and a short note when no question is left to ask.
+  const [tellQuestion, setTellQuestion] = useState<number | null>(null);
+  const [tellAsked, setTellAsked] = useState<1 | 2>(1);
+  // How many questions the visitor has answered through "Tell us" since the batch on screen arrived. After two, "Tell us" is gone and the
+  // floating button is a single, normal "Load more" until the next batch arrives.
+  const [tellCount, setTellCount] = useState(0);
+  useEffect(() => {
+    setTellCount(0);
+  }, [loaded]);
+  const [nothingToAsk, setNothingToAsk] = useState(false);
+  useEffect(() => {
+    if (!nothingToAsk) return;
+    const t = setTimeout(() => setNothingToAsk(false), 3500);
+    return () => clearTimeout(t);
+  }, [nothingToAsk]);
+  const slowLoad = useDelayedFlag(loadingSide !== null);
+  const [comparing, startCompare] = useTransition();
 
   const go = (to: number) => {
     if (leaving !== null || to < 1 || to > loaded || to === view) return;
+    setPop(null);
     setLeaving({ batch: view, dir: to > view ? "left" : "right" });
     setView(to);
   };
 
-  // Asks the provider for the next batch (the stub answers at once) and slides it in (FR-SESS-6).
-  const showNextBatch = async () => {
-    if (leaving !== null || busy.current || loaded >= SESSION_BATCHES) return;
+  // Asks the provider for the next batch and slides it in (FR-SESS-6). The button that was pressed shows loading until the batch
+  // is here, and the cards on screen stay as they are. One automatic retry, then a message; the batch number does not advance (FR-GEN-14, FR-SESS-5).
+  // An open question screen closes when the batch arrives, or when it could not be made (the answer is kept either way).
+  const showNextBatch = async (side: "load" | "continue" | "more", source: BatchSource = "more", latest?: { notes?: string[]; filters?: FilterState; quiet?: boolean }) => {
+    if (leaving !== null || busy.current || loaded >= SESSION_BATCHES) {
+      if (session?.pendingGate) setPendingGate(null);
+      return;
+    }
     busy.current = true;
-    const next = await mockNameProvider.nextBatch({ batchNumber: loaded + 1, description });
-    setLeaving({ batch: view, dir: "left" });
-    addBatch(next);
-    busy.current = false;
+    setLoadError(false);
+    setQuietLoad(!!latest?.quiet);
+    setLoadingSide(side);
+    try {
+      // The batch is made with the visitor's suggestions, filters and answers; `latest` carries a suggestion or filter that was just added and is not in `session` yet.
+      const input = {
+        batchNumber: loaded + 1,
+        description,
+        notes: latest?.notes ?? session?.notes,
+        filters: latest?.filters ?? session?.filters,
+        answers: session?.answers,
+      };
+      const next = await withRetry(() => mockNameProvider.nextBatch(input));
+      // A random order for the cards to pop in (a shuffle of 0, 1, 2).
+      const order = Array.from({ length: BATCH_SIZE }, (_, i) => i).sort(() => Math.random() - 0.5);
+      setPop({ order });
+      setLeaving({ batch: view, dir: "left" });
+      addBatch(next, source);
+    } catch {
+      setLoadError(true);
+    } finally {
+      if (session?.pendingGate) setPendingGate(null);
+      busy.current = false;
+      setLoadingSide(null);
+    }
   };
 
-  // Load more: after batch 3, 6 and 9 a question gate comes first (FR-Q-1); the batch follows once it is answered.
+  // Load more: 3 batches after the last gate (or after the last filter or suggestion batch) a question gate comes first (FR-Q-1); the batch follows once it is answered.
   const loadMore = () => {
     if (leaving !== null || busy.current || loaded >= SESSION_BATCHES || !session) return;
-    const slot = gateSlotAfter(loaded);
-    const question = slot ? nextUnanswered(session.answers) : null;
+    const slot = gateDue(session) ? ((gatesAskedOf(session) + 1) as 1 | 2 | 3) : null;
+    // One question per gate, in turns by category (A, B, C); a question already answered by a filter waits until no other is left.
+    const question = slot ? pickNextQuestion({ answers: session.answers, filters: session.filters, lastCategory: session.lastCategory ?? null }) : null;
     if (slot && question) {
-      setPendingGate({ slot, questionId: question });
+      setPendingGate({ slot, questionId: question.id, asked: 1 });
       return;
     }
-    void showNextBatch();
+    void showNextBatch("load");
   };
 
-  // The gate's two buttons. Both store the answer. Continue closes the gate and shows the batch; "More questions please"
-  // asks the next unanswered question, or closes the gate when none is left.
+  // The gate's two buttons. Both store the answer (and the category it was in, so the turn moves on: A, B, C). Continue closes the
+  // gate and shows the batch; "Ask more questions please" asks the next question in the same turns, or closes the gate when none is left.
   const answerGate = (questionId: number, answer: unknown, more: boolean) => {
-    setAnswer(questionId, answer);
-    const next = more && session ? nextUnanswered({ ...session.answers, [questionId]: answer }, questionId) : null;
-    if (more && next && session?.pendingGate) {
-      setPendingGate({ slot: session.pendingGate.slot, questionId: next });
+    const category = questionById(questionId)?.category;
+    setAnswer(questionId, answer, category);
+    const next =
+      more && session
+        ? pickNextQuestion({ answers: { ...session.answers, [questionId]: answer }, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null })
+        : null;
+    // At most two questions at a time: the second one has no "Ask more", so a third is never asked here.
+    const askedNow = session?.pendingGate?.asked ?? 1;
+    if (more && next && session?.pendingGate && askedNow < 2) {
+      setPendingGate({ slot: session.pendingGate.slot, questionId: next.id, asked: 2 });
       return;
     }
-    setPendingGate(null);
-    void showNextBatch();
+    // Continue (or "More" with nothing left to ask): the question screen stays open, its button loading, until the batch is here.
+    void showNextBatch(more ? "more" : "continue", "gate");
   };
+
+  // A filter applied (the Filters dialog's Apply, or an Extension change) or a suggestion added makes a new batch, and the next question
+  // comes 3 batches after it (the batch itself does not count). A change made while a batch is loading just applies from the next one.
+  const applyFilters = (next: FilterState) => {
+    setFilters(next);
+    if (!session || JSON.stringify(next) === JSON.stringify(session.filters)) return;
+    if (session.pendingGate || busy.current || leaving !== null || loaded >= SESSION_BATCHES) return;
+    void showNextBatch("load", "change", { filters: next });
+  };
+  const submitSuggestion = (text: string): "added" => {
+    if (!session) return "added";
+    const notes = [...session.notes, text];
+    setNotes(notes);
+    if (!session.pendingGate && !busy.current && leaving === null && loaded < SESSION_BATCHES) void showNextBatch("load", "change", { notes, quiet: true });
+    return "added";
+  };
+
+  // A session with no batch yet (a refresh, or a link opened some other way than from Compare, which makes batch 1 first):
+  // bring in batch 1 when this page opens, the Load more button loading meanwhile.
+  useEffect(() => {
+    if (!session || session.batches.length > 0 || busy.current || loadError) return;
+    void showNextBatch("load");
+  });
 
   if (!session) return null;
 
@@ -154,6 +255,35 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   const pending = session.pendingGate;
   const gateQuestion = pending ? questionById(pending.questionId) : undefined;
 
+  // "Tell us more about your business": opens the next question in the turns (A, B, C) as an overlay, the same screens as the gate.
+  // Unlike the gate it is not in the way of anything: Continue stores the answer and closes it, and no batch is made.
+  const askQuestion = (answer: unknown, id: number, more: boolean) => {
+    const category = questionById(id)?.category;
+    setAnswer(id, answer, category);
+    setTellCount((n) => n + 1);
+    const next = more && tellAsked < 2 ? pickNextQuestion({ answers: { ...session.answers, [id]: answer }, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null }) : null;
+    if (next) setTellAsked(2);
+    setTellQuestion(next ? next.id : null);
+  };
+  const tellUs = () => {
+    if (session.pendingGate || busy.current) return;
+    const next = pickNextQuestion({ answers: session.answers, filters: session.filters, lastCategory: session.lastCategory ?? null });
+    if (next) {
+      setTellAsked(1);
+      setTellQuestion(next.id);
+    } else setNothingToAsk(true);
+  };
+  const tellQ = tellQuestion !== null && !gateQuestion ? questionById(tellQuestion) : undefined;
+
+  // The question on screen is the last of its overlay when it is the second one, or when no other question is left to ask after it:
+  // its button is then a single "Continue" (no "Ask more").
+  const shownQuestion = gateQuestion ?? tellQ;
+  const shownAsked = gateQuestion ? (pending?.asked ?? 1) : tellAsked;
+  const lastOne =
+    !!shownQuestion &&
+    (shownAsked >= 2 ||
+      pickNextQuestion({ answers: { ...session.answers, [shownQuestion.id]: true }, filters: session.filters, lastCategory: shownQuestion.category }) === null);
+
   const shortlistItems = session.shortlist
     .map((id) => session.names[id])
     .filter((r): r is NameRecord => Boolean(r))
@@ -165,10 +295,20 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
       className="flex flex-wrap items-start justify-center gap-4 min-[1280px]:h-[clamp(338px,calc(100vh-322px),424px)] min-[1280px]:flex-nowrap"
     >
       {rows.map((record, i) => {
-        const card = toNameCard(record, i);
+        const card = toNameCard(record, i, checkFor(record.name));
         return (
           <li
             key={record.id}
+            // While a new batch pops in: each name box waits until the old batch has left, then for its turn in the random order;
+            // once the last name box is up, the chips area and reasons panel of each card rise out of it, in the same order.
+            style={
+              !old && pop
+                ? ({
+                    "--pop-delay": `${(pop.intro ? INTRO_MS : SLIDE_MS) + (pop.order[i] ?? i) * POP_STEP_MS}ms`,
+                    "--rise-delay": `${(pop.intro ? INTRO_MS : SLIDE_MS) + (pop.order.length - 1) * POP_STEP_MS + POP_MS + (pop.order[i] ?? i) * RISE_STEP_MS}ms`,
+                  } as React.CSSProperties)
+                : undefined
+            }
             className={"relative h-[338px] w-[410px] shrink-0" + (card.arrangement === "chips-below-right" ? " min-[1280px]:self-end" : "")}
           >
             <NameCard
@@ -178,8 +318,9 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
               brand={card.brand}
               style={card.style}
               reasons={card.reasons}
-              cardState="ready"
+              cardState={card.cardState}
               domainChips={card.domainChips}
+              onRetryDomainCheck={() => retryFor(record.name)}
               selected={picked(record)}
               onToggleSelect={() => toggle(record)}
             />
@@ -189,26 +330,18 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
     </ul>
   );
 
-  return (
+  const page = (
     <div id={underlayId ? "question-underlay" : undefined} className="relative min-h-screen overflow-x-hidden px-4 pb-0 pt-10 font-[family-name:var(--font-inter)] sm:px-14">
       {/* The filters sit in the top bar, between the wordmark and the empty right side (Figma node 90:93). From 1280px wide it is three columns (the middle one up to 821px, shrinking with the window); below that the filters drop under the wordmark. */}
       <header className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_minmax(0,821px)_1fr] xl:items-start xl:gap-6">
         <Wordmark className="justify-self-start" />
         <div className="flex w-full justify-center">
-          {/* The Filters button, the applied filters and the notes (FR-STY-2, FR-NOTE-2). Changing a filter only affects later batches. */}
+          {/* The Filters button and the applied filters (FR-STY-2). Applying a filter loads a new batch. Suggestions are saved but not shown as chips. */}
           <FiltersBar
             align="center"
             value={session.filters}
-            onChange={setFilters}
-            trailing={session.notes.map((n, i) => (
-              <li key={`${i}-${n}`}>
-                <FilterChip
-                  label="Note"
-                  value={n.length > 28 ? `${n.slice(0, 28)}…` : n}
-                  onRemove={() => setNotes(session.notes.filter((_, j) => j !== i))}
-                />
-              </li>
-            ))}
+            onChange={applyFilters}
+            busy={loadingSide !== null}
           />
         </div>
         <div aria-hidden="true" className="hidden xl:block" />
@@ -238,13 +371,13 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
               {renderRow(batches[leaving.batch - 1] ?? [], true)}
             </div>
           )}
-          <div key={view} className={leaving === null ? undefined : leaving.dir === "left" ? "batch-in" : "batch-in-left"}>
+          <div key={view} className={pop !== null ? "batch-pop" : leaving === null ? undefined : leaving.dir === "left" ? "batch-in" : "batch-in-left"}>
             {renderRow(batch, false)}
           </div>
         </div>
 
-        {/* Floats above the bottom of the window (64px up), so the page keeps room under the cards for it. */}
-        <SuggestionBox onOwnName={onOwnName} />
+        {/* Floats above the bottom of the window (44px up), so the page keeps room under the cards for it. */}
+        <SuggestionBox onSubmit={submitSuggestion} busy={loadingSide !== null} />
 
         {/* Two floating arrows move between the batches loaded so far; they appear once there is a second batch. */}
         {loaded > 1 && (
@@ -256,7 +389,17 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
 
         {/* Floats 24px above the note box and moves up when the box opens. */}
         <div className="fixed left-1/2 z-20 -translate-x-1/2" style={{ bottom: `calc(${FIELD_BOTTOM + CTA_GAP}px + var(--note-box-height, ${COLLAPSED_HEIGHT}px))` }}>
-          <LoadMoreCta onLoadMore={loadMore} onTellUs={onTellUs} />
+          {/* One line above the button: what is happening, or that it failed. Out of the flow, so it moves nothing. */}
+          <div className="pointer-events-none absolute bottom-full left-1/2 mb-3 w-max -translate-x-1/2">
+            {nothingToAsk ? (
+              <StatusLine>No more questions to ask</StatusLine>
+            ) : loadError ? (
+              <StatusLine tone="error">Something went wrong, try again</StatusLine>
+            ) : (
+              slowLoad && !quietLoad && <StatusLine>Making your next names</StatusLine>
+            )}
+          </div>
+          <LoadMoreCta onLoadMore={loadMore} onTellUs={onTellUs ?? tellUs} loading={loadingSide !== null} single={tellCount >= 2} />
         </div>
       </main>
 
@@ -266,13 +409,29 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
         brandFor={brandFor}
         onRemove={remove}
         onAddOwn={addOwnName}
-        onCompare={() => router.push("/compare")}
+        onCompare={() => startCompare(() => router.push("/compare"))}
+        comparing={comparing}
       />
+    </div>
+  );
 
-      {gateQuestion?.render({
-        onContinue: (a) => answerGate(gateQuestion.id, a, false),
-        onMore: (a) => answerGate(gateQuestion.id, a, true),
+  return (
+    <>
+      {page}
+
+      {/* The question sits beside the page, not inside it: the page is switched off (inert) while a question is open. */}
+      <QuestionLimitContext.Provider value={lastOne}>
+      <QuestionLoadingContext.Provider value={loadingSide === "continue" || loadingSide === "more" ? loadingSide : null}>
+        {gateQuestion?.render({
+          onContinue: (a) => answerGate(gateQuestion.id, a, false),
+          onMore: (a) => answerGate(gateQuestion.id, a, true),
+        })}
+      </QuestionLoadingContext.Provider>
+      {tellQ?.render({
+        onContinue: (a) => askQuestion(a, tellQ.id, false),
+        onMore: (a) => askQuestion(a, tellQ.id, true),
       })}
+      </QuestionLimitContext.Provider>
 
       {limitMessage && (
         <p
@@ -282,6 +441,6 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
           You&apos;ve reached the limit of {SHORTLIST_MAX}. Remove a name to pick another.
         </p>
       )}
-    </div>
+    </>
   );
 }

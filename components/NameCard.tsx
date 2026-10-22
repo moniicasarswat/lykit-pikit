@@ -2,6 +2,9 @@
 
 import { useId, type CSSProperties } from "react";
 
+import { LoadingBar } from "@/components/CtaButton";
+import { FailedIcon } from "@/components/FailedIcon";
+
 export type NameStyle =
   | "Descriptive"
   | "Compound"
@@ -70,20 +73,6 @@ function CheckIcon({ className }: { className?: string }) {
   );
 }
 
-function RefreshIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M4 10a6 6 0 0 1 10.24-4.24M16 10a6 6 0 0 1-10.24 4.24"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path d="M14.5 4.5v3.5H11M5.5 15.5V12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** The name as a domain label: lower case, "&" as "and", letters and digits only. */
 function domainSlug(name: string): string {
   return name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
@@ -117,7 +106,13 @@ type ArrangementSpec = {
   panel: CSSProperties;
   /** Positioned on the card, not inside the panel, so the panel covers its inner half. */
   pointer: CSSProperties;
+  /** Where the chips area and the reasons panel rise from when a new batch pops in: from behind the header (see .card-rise in globals.css). */
+  rise: { chips: CSSProperties; panel: CSSProperties };
 };
+
+// How a part rises out of the name box: it starts `y` px toward the header (and a little smaller) and grows from the edge nearest the header.
+const RISE_PX = 60;
+const rise = (y: number, origin: "top" | "bottom") => ({ "--rise-y": `${y}px`, "--rise-origin": `center ${origin}` }) as CSSProperties;
 
 // The header outline with a round notch (radius 16) cut from its top-right corner, centred 10px in from the
 // right edge and 10px down. The two ends of the cut are rounded with a 3px radius. Header size is fixed at 300 x 86.
@@ -134,6 +129,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
     connectorPaths: ["M164,0 L109,0", "M109.01,0 L93,0 L82,10 L71.04,0 L55,0", "M55,0 L0,0"],
     panel: { left: 114, top: "calc(100% + 23px)" },
     pointer: { left: 169.3, top: "calc(100% + 15.3px)" },
+    rise: { chips: rise(RISE_PX, "bottom"), panel: rise(-RISE_PX, "top") },
   },
   "chips-below-right": {
     chipsArea: { left: 118, top: "calc(100% + 4px)" },
@@ -145,6 +141,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
     ],
     panel: { left: -50, bottom: "calc(100% + 23px)" },
     pointer: { left: 91.3, bottom: "calc(100% + 15.7px)" },
+    rise: { chips: rise(-RISE_PX, "top"), panel: rise(RISE_PX, "bottom") },
   },
   "chips-above-right": {
     chipsArea: { left: 118, bottom: "calc(100% + 4px)" },
@@ -156,6 +153,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
     ],
     panel: { left: -50, top: "calc(100% + 23px)" },
     pointer: { left: 121.3, top: "calc(100% + 15.3px)" },
+    rise: { chips: rise(RISE_PX, "bottom"), panel: rise(-RISE_PX, "top") },
   },
 };
 
@@ -196,7 +194,7 @@ export function NameCard({
           on colour alone. The notch is a clip-path on the fill (the header is a fixed 300 x 86); the
           shadow is a separate layer so the clip does not cut it. The notch also shows on hover and
           focus, with an empty badge, as the hint that the header can be picked. */}
-      <div className="relative z-10 h-[86px] font-[family-name:var(--font-baloo)]">
+      <div className="card-name relative z-10 h-[86px] font-[family-name:var(--font-baloo)]">
         <button
           type="button"
           onClick={onToggleSelect}
@@ -269,31 +267,33 @@ export function NameCard({
           and shadow on this frame are switched off in Figma). */}
       <div
         className={
-          "absolute flex w-[212px] gap-3 px-6 py-2 " +
+          "card-rise absolute flex w-[212px] gap-3 px-6 py-2 " +
           (spec.connectorFirst ? "flex-col-reverse" : "flex-col")
         }
-        style={spec.chipsArea}
+        style={{ ...spec.chipsArea, ...spec.rise.chips }}
       >
         <div aria-live="polite" id={statusRegionId}>
           {cardState === "checking" && (
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <span
-                aria-hidden="true"
-                className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-500"
-              />
-              <span>Checking domains</span>
+            // The same wavy bar as the loading buttons, across the width the chips will fill. The words stay for screen readers.
+            <div className="relative h-6 text-[var(--namegame-accent)]">
+              <span className="sr-only">Checking domains</span>
+              <LoadingBar inset="inset-x-0" />
             </div>
           )}
 
           {cardState === "failed" && (
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-gray-500">Couldn&apos;t check domains</span>
+            // An orange failed mark and a green text button; the sentence stays for screen readers and as a tooltip.
+            <div className="flex h-6 items-center justify-between" title="Couldn't check domains">
+              <span className="flex items-center gap-1.5">
+                <FailedIcon />
+                <span className="text-sm font-medium leading-5 text-[#E8870E]">Failed</span>
+              </span>
+              <span className="sr-only">Couldn&apos;t check domains.</span>
               <button
                 type="button"
                 onClick={onRetryDomainCheck}
-                className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700 hover:border-gray-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--namegame-accent)]"
+                className="rounded text-sm font-semibold leading-5 text-[var(--namegame-accent-dark)] outline-none hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--namegame-accent)]"
               >
-                <RefreshIcon className="h-3.5 w-3.5" />
                 Retry
               </button>
             </div>
@@ -333,8 +333,8 @@ export function NameCard({
 
       {/* Reasons panel: 236px wide, 23px clear of the header. */}
       <div
-        className="absolute z-20 w-[236px] rounded-2xl bg-white px-3 py-4 shadow-[0_14px_22px_-10px_rgba(20,26,10,0.18)]"
-        style={spec.panel}
+        className="card-rise absolute z-20 w-[236px] rounded-2xl bg-white px-3 py-4 shadow-[0_14px_22px_-10px_rgba(20,26,10,0.18)]"
+        style={{ ...spec.panel, ...spec.rise.panel }}
       >
         {/* -mr-1 for the same reason as the chip row: lines that fit in Figma can run ~1% wider here. */}
         <ul className="-mr-1 space-y-1.5 text-sm font-normal italic leading-[16.8px] text-[#95987D]">
@@ -352,8 +352,8 @@ export function NameCard({
           keeps its inner half clear of the text. */}
       <div
         aria-hidden="true"
-        className="absolute z-20 h-4 w-4 rotate-45 rounded-sm bg-white"
-        style={spec.pointer}
+        className="card-rise absolute z-20 h-4 w-4 rotate-45 rounded-sm bg-white"
+        style={{ ...spec.pointer, ...spec.rise.panel }}
       />
     </div>
   );

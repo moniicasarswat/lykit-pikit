@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question screen 1 of the question gate (PRD Appendix A, "Where does your brand sit?"), in the version the product
+ * Question B1 (was screen 1) of the question gate (PRD Appendix A, "Where does your brand sit?"), in the version the product
  * owner picked: direction F "Versus cards (tap a side)" from the Figma page "Question directions", with line icons.
  *
  * Tap rules: tap a side once for "leaning", tap it again for "very", tap it a third time to clear it. Tap VS for
@@ -171,7 +171,7 @@ export function QuestionOverlay({
   /** Starts with nothing picked in the product. The review page starts from the Figma sample. */
   initialAnswers?: MatchupAnswer[];
   onContinue?: (answers: MatchupAnswer[]) => void;
-  /** "More questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
+  /** "Ask more questions please!": the visitor wants to answer more questions now. Not wired to anything yet. */
   onMore?: (answers: MatchupAnswer[]) => void;
 }) {
   const [answers, setAnswers] = useState<MatchupAnswer[]>(initialAnswers ?? MATCHUPS.map(() => null));

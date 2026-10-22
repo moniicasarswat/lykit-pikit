@@ -1,3 +1,4 @@
+import type { FilterState } from "@/components/FiltersBar";
 import type { DomainResult, NameRecord } from "@/lib/types";
 
 /**
@@ -5,9 +6,22 @@ import type { DomainResult, NameRecord } from "@/lib/types";
  * the real ones (an AI call, registry lookups) replace the stubs later without changing the screens.
  */
 
+/**
+ * What a batch is made from (PRD section 10, POST /api/generate): the description, the suggestions the visitor added (notes: they are there to
+ * improve the names, so every later batch is made with them), the applied filters and the answers to the questions. The made-up stub ignores
+ * everything but the batch number; a real provider uses all of it.
+ */
+export type NextBatchInput = {
+  batchNumber: number;
+  description: string | null;
+  notes?: string[];
+  filters?: FilterState;
+  answers?: Record<number, unknown>;
+};
+
 export interface NameProvider {
   /** The next batch of names for a session. `batchNumber` is 1 to 15. */
-  nextBatch(input: { batchNumber: number; description: string | null }): Promise<NameRecord[]>;
+  nextBatch(input: NextBatchInput): Promise<NameRecord[]>;
 }
 
 export interface DomainProvider {

@@ -17,7 +17,7 @@ Version 0.3 (second review applied). This document maps every path a user can ta
 
 **Conventions**
 - Step IDs use a prefix per flow: E (entry), G (describe), B (batch workspace), QG (question gate), P (picks), C (compare), N (name in mind), X (bridge), S (session end).
-- "Ranked question 1 to 11" always means the screens in the fixed question set (PRD Appendix A); screen 10 holds two questions. It never refers to step IDs.
+- "Ranked question A1 to C5" always means the screens in the fixed question set (PRD Appendix A); C4 (sound and naming rules) has two controls (length and naming rules) but is one question. It never refers to step IDs.
 - In this document **region means country**.
 - Items marked **[A#]** are assumptions collected in section 16. Items marked **[D#]** are decisions, listed in section 15.
 
@@ -82,7 +82,7 @@ No sign-in, no cookie wall beyond what is legally required, and no upfront quest
 | G1 | Describe | A single text box with the prompt "Tell us about your business". Below it are 2 to 3 clickable example prompts. A microphone button sits beside the box. Next to the box is an optional, **multi-select "Preferred website ending"** selector (.com, .in, .ai, .app, .shop, and **Other**, which opens a small text field for one more ending, checked against the real list of suffixes) **[D2][D16]**. There is no minimum length. |
 | G2 | Describe | **Text:** the user types or taps an example, which fills the box. **Voice:** the user taps the microphone, grants permission, speaks (English only), and the transcript is appended to the same text box, editable. |
 | G3 | Describe | The submit button is disabled while the box is empty. On submit the user moves to G4. |
-| G4 | Analysing | A short transient state ("Reading your description"). The AI infers country, whether the business is local, national or global, industry, audience, tone and any preferred domain suffix from the text. Where it is confident, what it infers moves the matching question screens (scope and country, audience, preferred ending) to the end of the priority list with the inferred answer pre-selected, so other questions are asked first (see QG1). If the user set the preferred ending selector, that value wins over inference. |
+| G4 | Describe | The wait happens on the Describe screen, not on a screen of its own (2026-10-22): "Generate names" shows its loading state, the box and microphone lock, and after about 300 ms a line under the button reads "Reading your description". When batch 1 is ready the workspace opens already filled. The AI step:  The AI infers country, whether the business is local, national or global, industry, audience, tone and any preferred domain suffix from the text. Where it is confident, what it infers moves the matching question screens (scope and country, audience, preferred ending) to the end of the priority list with the inferred answer pre-selected, so other questions are asked first (see QG1). If the user set the preferred ending selector, that value wins over inference. |
 | G5 | Workspace | Batch 1 appears. Continue at B1. |
 
 Rules
@@ -98,7 +98,7 @@ The workspace is a single screen. Its parts are:
 - a summary of the description with an edit action **[A5]**;
 - the style filter chips. The Regional chip appears for a local or national business whose country is known (and where the country has its own regional language), or when a note explicitly asks for regional names **[D3][D10][D17][A13]**;
 - the 3 cards;
-- a suggestion box, with the user's active suggestions shown below it as removable **"Your notes"** **[D7]**, and the user's question answers shown beside them as editable **"Your answers"** chips **[D12]**;
+- a suggestion box (the suggestions the user adds are saved and steer later batches, but are not shown as chips, decided 2026-10-22), and the user's question answers shown as editable **"Your answers"** chips **[D12]**;
 - a "Show more names" button;
 - a shortlist tray showing the names, the count, and the Compare button.
 
@@ -127,7 +127,7 @@ At batch 15 the "Show more names" button and suggestion submit are replaced, so 
 
 | Step | What happens |
 |---|---|
-| B1 | A batch is requested: batch 1 after the description, or later batches on "Show more names" or on submitting a suggestion. Batches are **never pre-generated**, because the user may add a suggestion first. Extra clicks while a batch is being generated are ignored. |
+| B1 | A batch is requested: batch 1 after the description, or later batches on "Show more names" on submitting a suggestion ("Add suggestion") or on applying a filter. Batches are **never pre-generated**, because the user may add a suggestion first. Extra clicks while a batch is being generated are ignored. |
 | B2 | The AI generates a pool of candidate names using the description, answers so far, the style plan, the selected style chips, pick history and the active notes. The AI's ranking decides which names are shown, not domain availability. |
 | B3 | Candidates are filtered for offensive or culturally problematic meanings (including other languages), duplicates already shown this session, and well-known brand names (best effort). |
 | B4 | Three cards are shown at once. Each card has the name, a style tag, three short reasons it is a good name, a select button, and a card-level "Checking domains" state. Chips are not shown yet. |
@@ -135,7 +135,7 @@ At batch 15 the "Show more names" button and suggestion submit are replaced, so 
 | B6 | The user can pick or unpick cards, toggle style chips, type a suggestion, edit notes or answers, ask for more names, or open Compare. |
 | B7 | **Show more names** requests the next batch. The suggestion box has two buttons: **Add note** saves the typed text as a note for the next batch without generating, and **Add and show more names** saves it and requests the next batch in one click **[A2][P4]**. The suggestion box placeholder reads "What do you think about these cards". Notes stay active for all later batches until removed, and survive the question gate **[D7]**. At most **5 notes of 200 characters each**; a sixth asks the user to remove one first **[D19]**. Suggestion text is treated as data, not as instructions. |
 | B8 | If the batch just shown was number 3, 6, 9 or 12, the question gate runs before the next batch (section 7). |
-| B9 | New cards never refresh in place. When a new batch is shown (Show more names, a submitted suggestion, an applied filter or an answered question), the older cards slide out to the left and the newer batch slides in. Carousel dots equal the number of batches loaded so far; the first batch shows no dots. Two floating arrow buttons (shown from the second batch) move back and forth between the batches loaded so far. |
+| B9 | New cards never refresh in place. When a new batch is shown (Show more names, a submitted suggestion, an applied filter or an answered question), the older cards slide out to the left and once they have gone the new cards come in two steps: the name boxes pop out of the background one by one in a random order, then each card's reasons box and domain box rise out from behind its name box. Carousel dots equal the number of batches loaded so far; the first batch shows no dots. Two floating arrow buttons (shown from the second batch) move back and forth between the batches loaded so far. |
 
 Steering
 - **Picking** a card nudges later batches toward its style.
@@ -152,16 +152,17 @@ Steering
 
 | Step | What happens |
 |---|---|
-| QG1 | The user has just requested the next batch after batch 3, 6 or 9 **[A1]**. The workspace is replaced by a full-screen playful question screen with its own control (sliders, chips, radio buttons, cards, emoji matrix, segmented control, toggles or a visual grid) and a **Continue** button. The screen is the highest-ranked one still open (not yet answered; a screen that the description, a note, a changed filter or the preferred ending selector already answers is moved to the end of the list and asked last, with that answer pre-selected). The user cannot skip it **[P5]**. |
+| QG1 | The user has just requested the next batch **[A1]** and 3 batches have been shown since the last starting point: the first batch, a question gate, or a batch made by an applied filter or an added suggestion (that batch does not count toward the three). Without filters or suggestions this is after batch 3, 6 or 9. The workspace is replaced by a full-screen playful question screen with its own control (sliders, chips, radio buttons, cards, emoji matrix, segmented control, toggles or a visual grid) and a **Continue** button. The question is chosen in turns by category: the top-priority open question of category A, then of B, then of C, then A again (the questions are numbered inside their category, A1 to C5; PRD Appendix A). A category with nothing open is skipped. A question the description, a note, a changed filter or the preferred ending selector already answers is **shifted**: it goes to the end of its own category and is not asked at all until no other unanswered question is left in any category; then the shifted ones are asked in the same turns, with that answer pre-selected. The user cannot skip it **[P5]**. |
 | QG2 | The user sets their answer and taps Continue, which is disabled until the screen is answered. There is no "Not sure" and no skip. Answers are kept only for the session. If the screen is "Where will your business play?" and the answer is "Across my country", a **country selector** appears on the same screen, with the visitor's country pre-selected and a dropdown to change it. It is skipped for "Worldwide" and when the description already names the country. |
 | QG3 | After batch 12 the user sees the **descriptive question** instead: "Anything we're missing? Tell us what else matters." (confirmed, PRD decision O1). A "Nothing to add" option keeps it from forcing text **[A4]**. The answer is stored as a note. A note also says how many batches remain in the session. |
 
 Rules
 - The gate is **unskippable**: the user must answer to reach the next batch.
+- At most two questions are asked at a time (decided 2026-10-22): the first question of a gate or of the "Tell us more about your business" overlay has the two-in-one button ("Ask more" and "Continue"); the second has a single "Continue" button, and so does a first question when no other is left to ask. A new gate or a new tap on "Tell us more about your business" starts a fresh count of two. The "Tell us more about your business" button on the workspace opens the same question screens as an overlay (the next question in the turns by category); it is not a gate, Continue stores the answer and closes it, and no batch is made. After two questions have been answered this way for a batch, "Tell us more about your business" is removed and the floating button is a single "Load more" button until the next batch arrives.
 - The pending gate is stored in the browser tab, so a refresh or the back button returns the user to the same gate **[D8]**. This is client-side only; a determined user could still bypass it by starting a fresh session.
 - If no ranked question is still open at a slot, the gate is skipped and the batch simply continues **[A3]**.
-- A typical session sees question screens 1 to 3 (brand personality sliders, where the business plays, audience).
-- Answers feed the rest of the product: the sliders and cards steer tone and the style mix, screen 2 sets local or global scope and the country, screen 6 picks naming styles (and takes founder and origin names), screen 10 sets name length and spelling rules, and screen 11 sets the preferred domain suffix (details in PRD Appendix A).
+- A typical session sees A1 (where the business plays), B1 (brand personality sliders) and C1 (naming styles), one at each gate; questions the description already answers are shifted and come last.
+- Answers feed the rest of the product: the sliders and cards steer tone and the style mix, A1 sets local or global scope and the country, C1 picks naming styles (and takes founder and origin names), C4 sets name length and spelling rules, and C5 sets the preferred domain suffix (details in PRD Appendix A).
 - **"Across my country" counts as local** for the 30% regional mix and the Regional chip. Only "Worldwide" is global **[D10]**.
 
 ## 8. Picking and the 10-pick limit
@@ -258,6 +259,7 @@ The shared 10-name limit and the overflow rule (section 8) apply to names added 
 | Filters remove too many candidates | The system generates more silently; if it still cannot fill 3 cards, it shows a "Try again" message. |
 | A domain check fails or exceeds about 8 seconds | Card-level message with a retry. The chip is hidden until it resolves. |
 | Domain checks are slow | Card shows "Checking domains" and cards stay usable meanwhile. |
+| A button starts a wait (Generate names, Show more names, Continue on a question, Start comparing) | The pressed button shows its loading state (disabled, a wavy bar) and cannot be pressed again; the screen stays as it is (the cards on show are not replaced by placeholders); after about 300 ms a short status line appears beside it. A wait that opens another screen keeps the button loading until that screen is shown. |
 | "Show more" clicked repeatedly | Extra clicks ignored while a batch is generating. |
 | User picks an 11th card | Limit message and the replace picker (section 8). |
 | User adds names beyond the limit | Add as many as fit and reject the rest with a message (section 8). |
@@ -311,7 +313,7 @@ Only events are tracked, never description text, notes or names.
 | D4 | An invisible bot check plus a soft per-IP rate limit protects generation, including fresh sessions. |
 | D5 | Generate success metric: at least 3 Generated picks at some point, then Compare opened. "Yours" names never count. |
 | D6 | When names are added beyond the 10-name limit, add as many as fit and reject the rest with a message. |
-| D7 | Suggestions persist as removable "Your notes" for all later batches and survive the question gate. |
+| D7 | Suggestions persist for all later batches and survive the question gate. They are not shown as chips (changed 2026-10-22). |
 | D8 | The pending question gate is stored in the browser tab. Client-side only is accepted. |
 | D9 | On the "where will your business play" screen, after "Across my country" a country selector appears on the same screen, with the visitor's country pre-selected. Skipped for "Worldwide" or when the country is already known. There is no state or city picker. |
 | D10 | "Across my country" counts as local. Only "Worldwide" is global. |

@@ -40,30 +40,32 @@ NameGame/
 │   ├── NameCard.tsx        the name card
 │   ├── Wordmark.tsx        the product name as a link to /
 │   ├── SessionGuard.tsx    sends a visitor with no session back to /
+│   ├── StatusLine.tsx      the one line next to a waiting button (status or error)
 │   ├── CompareScreen.tsx   the Compare screen: heading, standout chips, one card per name
 │   ├── CompareCard.tsx     one name on the Compare screen with every fact on it
 │   ├── CompareAddCard.tsx  the last card on the Compare screen: a field to add a name and a Generate names button
 │   ├── CompareParts.tsx    the small parts of the Compare card: meter, value pill, domain row, check-ending button, standout chip
-│   ├── QuestionOverlay.tsx question screen 1 (versus cards)
+│   ├── QuestionOverlay.tsx question B1 (versus cards)
 │   ├── QuestionCta.tsx     the More + Continue two-in-one button of the question screens
 │   ├── QuestionFrame.tsx   the overlay every question screen sits in (light layer, blur)
-│   ├── QuestionScope.tsx   question screen 2 (chat quick replies and the country dropdown)
-│   ├── QuestionAudience.tsx question screen 3 (polaroids on a time string)
-│   ├── QuestionParty.tsx   question screen 4 (guests pulled into a party room)
-│   ├── QuestionFuture.tsx  question screen 5 (newspaper front pages of the business in 5 years)
-│   ├── QuestionNaming.tsx  question screen 6 (naming styles as cards around a mocktail glass that fills)
-│   ├── QuestionCompetitor.tsx question screen 7 (a knob and two frequency lines: you against your competitors)
-│   ├── QuestionCocktail.tsx question screen 8 (speech bubbles over a crowd: the cocktail party test)
-│   ├── QuestionFeelings.tsx question screen 9 (icon tiles: the feeling your name should evoke, up to 3)
-│   ├── QuestionSound.tsx   question screen 10 (name length as bead cards and two lever switches for the naming rules)
-│   ├── QuestionDomain.tsx  question screen 11 (address bars: how important an exact-match .com is)
+│   ├── QuestionScope.tsx   question A1 (chat quick replies and the country dropdown)
+│   ├── QuestionAudience.tsx question A2 (polaroids on a time string)
+│   ├── QuestionParty.tsx   question B2 (guests pulled into a party room)
+│   ├── QuestionFuture.tsx  question A3 (newspaper front pages of the business in 5 years)
+│   ├── QuestionNaming.tsx  question C1 (naming styles as cards around a mocktail glass that fills)
+│   ├── QuestionCompetitor.tsx question C2 (a knob and two frequency lines: you against your competitors)
+│   ├── QuestionCocktail.tsx question C3 (speech bubbles over a crowd: the cocktail party test)
+│   ├── QuestionFeelings.tsx question B3 (icon tiles: the feeling your name should evoke, up to 3)
+│   ├── QuestionSound.tsx   question C4 (name length as bead cards and two lever switches for the naming rules)
+│   ├── QuestionDomain.tsx  question C5 (address bars: how important an exact-match .com is)
 │   └── QuestionsReview.tsx the /questions page switch between the built questions
 ├── lib/
 │   ├── types.ts            shared types and limits (NameRecord, DomainResult, Scores, SHORTLIST_MAX)
 │   ├── adapters.ts         a name record to a suggestion card or a Compare card
-│   ├── questions.tsx       the question screens listed once, the gate slots, the next unanswered question
-│   ├── mock/               made-up names, domain results and quality pointers
-│   ├── providers/          NameProvider and DomainProvider interfaces with stub implementations
+│   ├── questions.tsx       the question screens listed once (in categories A, B, C: A1 to C5), the gate slots, the choice of the next question in turns by category
+│   ├── domainChecks.ts     domain checks per name and ending (checking, ready, failed), shared by the screens
+│   ├── mock/               made-up names, domain results and quality pointers, and their waits and failures (timing.ts)
+│   ├── providers/          NameProvider and DomainProvider interfaces with stub implementations, and withRetry
 │   └── session/            the session store in the tab (SessionProvider, useSession), the Session type, a demo session
 ├── docs/
 │   ├── 01-user-flow.md     (+ PDF)

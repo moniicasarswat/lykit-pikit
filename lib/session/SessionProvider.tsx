@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FilterState } from "@/components/FiltersBar";
-import { newSession, SESSION_VERSION, STORAGE_KEY, type Gate, type Session } from "@/lib/session/session";
+import type { QuestionCategory } from "@/lib/questions";
+import { gatesAskedOf, newSession, SESSION_VERSION, sinceAnchorOf, STORAGE_KEY, type BatchSource, type Gate, type Session } from "@/lib/session/session";
 import { nameId, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
 
 type AddResult = "added" | "duplicate" | "full" | "empty";
@@ -16,7 +17,8 @@ type SessionApi = {
   start: (flow: Session["flow"], description: string | null) => void;
   clear: () => void;
   /** Adds a batch of generated names and shows it. */
-  addBatch: (batch: NameRecord[]) => void;
+  /** Adds a batch. `source` says why (default: Load more or the first batch); it moves the count toward the next question gate. */
+  addBatch: (batch: NameRecord[], source?: BatchSource) => void;
   setView: (view: number) => void;
   /** Picks or unpicks a name on the shortlist. "full" when it already has 10 (FR-SHORT-3). */
   toggleShortlist: (record: NameRecord) => "added" | "removed" | "full";
@@ -25,7 +27,8 @@ type SessionApi = {
   removeFromShortlist: (id: string) => void;
   setFilters: (filters: FilterState) => void;
   setNotes: (notes: string[]) => void;
-  setAnswer: (questionId: number, answer: unknown) => void;
+  /** Stores an answer. With `category`, it also records the category the gate asked last (the rotation A, B, C). */
+  setAnswer: (questionId: number, answer: unknown, category?: QuestionCategory) => void;
   setPendingGate: (gate: Gate | null) => void;
 };
 
@@ -91,12 +94,16 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
       session,
       start: (flow, description) => commit(newSession(flow, description)),
       clear: () => commit(null),
-      addBatch: (batch) =>
+      addBatch: (batch, source = "more") =>
         update((s) => ({
           ...s,
           names: { ...s.names, ...Object.fromEntries(batch.map((r) => [r.id, r])) },
           batches: [...s.batches, batch.map((r) => r.id)],
           view: s.batches.length + 1,
+          // The count toward the next gate: Load more adds one; the batch after a gate is the first of the next three and uses up a slot;
+          // a batch made by a filter or a suggestion is a new starting point and does not count.
+          sinceAnchor: source === "change" ? 0 : source === "gate" ? 1 : sinceAnchorOf(s) + 1,
+          gatesAsked: source === "gate" ? gatesAskedOf(s) + 1 : gatesAskedOf(s),
         })),
       setView: (view) => update((s) => ({ ...s, view })),
       toggleShortlist: (record) => {
@@ -126,7 +133,8 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
       removeFromShortlist: (id) => update((s) => ({ ...s, shortlist: s.shortlist.filter((x) => x !== id) })),
       setFilters: (filters) => update((s) => ({ ...s, filters })),
       setNotes: (notes) => update((s) => ({ ...s, notes })),
-      setAnswer: (questionId, answer) => update((s) => ({ ...s, answers: { ...s.answers, [questionId]: answer } })),
+      setAnswer: (questionId, answer, category) =>
+        update((s) => ({ ...s, answers: { ...s.answers, [questionId]: answer }, lastCategory: category ?? s.lastCategory ?? null })),
       setPendingGate: (pendingGate) => update((s) => ({ ...s, pendingGate })),
     }),
     [ready, session, commit, update],
