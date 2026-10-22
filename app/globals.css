@@ -1,0 +1,623 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --namegame-accent: #8f9a34;
+  --namegame-accent-dark: #7f892e;
+}
+
+body {
+  background-color: #eef1f4;
+}
+
+/* Pulsing ring around the mic button. One cycle is 2s of motion (the ring grows,
+   its line thickens from 1.75px to 4px and it fades out) then a 3s pause: 5s in all. */
+@keyframes namegame-mic-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  40%,
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+@keyframes namegame-mic-ring-stroke {
+  0% {
+    stroke-width: 1.75px;
+  }
+  40%,
+  100% {
+    stroke-width: 4px;
+  }
+}
+
+.namegame-mic-ring {
+  animation: namegame-mic-ring 5s ease-out infinite;
+}
+
+.namegame-mic-ring circle {
+  animation: namegame-mic-ring-stroke 5s ease-out infinite;
+}
+
+/* Pulse on the active dot of the progress path. */
+@keyframes namegame-dot-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  60%,
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+.namegame-dot-pulse {
+  animation: namegame-dot-pulse 2s ease-out infinite;
+}
+
+/*
+ * Heading word swap: "Get a name!" strains, gives way and bounces apart, "perfect" is written between the
+ * halves, stays 8s, is erased, and the halves bounce back together. One cycle is 26.96s: about 7.4s closed,
+ * 0.7s straining, the opening bounce, 1.2s writing, 8s showing, 0.6s erasing, 1s for the halves to leap back one after the other in parabolic arcs.
+ * Times below are in seconds, turned into percentages of the cycle. Widths are in em of the word's font size.
+ */
+@keyframes namegame-word-gap {
+  0%, 27.300% { width: 0; animation-timing-function: ease-in; }
+  30.030% { width: 0.35em; animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1); }
+  30.438% { width: 3.15em; animation-timing-function: ease-in-out; }
+  30.849% { width: 2.55em; animation-timing-function: ease-in-out; }
+  31.257% { width: 2.95em; animation-timing-function: ease-in-out; }
+  31.599% { width: 2.72em; animation-timing-function: ease-in-out; }
+  31.940%, 68.212% { width: 2.8em; animation-timing-function: linear; }
+  68.249%, 100% { width: 0; }
+}
+
+@keyframes namegame-half-shake-left {
+  0%, 27.077%, 74.184%, 100% { transform: none; letter-spacing: 0; }
+  27.300% { transform: translate(1.84px, 0.20px) rotate(1.13deg) scaleX(1.000); letter-spacing: 0.000em; }
+  27.470% { transform: translate(1.33px, -0.18px) rotate(0.97deg) scaleX(0.998); letter-spacing: -0.004em; }
+  27.641% { transform: translate(1.76px, 0.02px) rotate(1.18deg) scaleX(0.996); letter-spacing: -0.009em; }
+  27.812% { transform: translate(2px, 0.23px) rotate(1.31deg) scaleX(0.994); letter-spacing: -0.013em; }
+  27.982% { transform: translate(1.32px, -0.40px) rotate(1.08deg) scaleX(0.992); letter-spacing: -0.018em; }
+  28.153% { transform: translate(2.81px, 0.36px) rotate(1.71deg) scaleX(0.991); letter-spacing: -0.022em; }
+  28.323% { transform: translate(1.07px, -0.08px) rotate(1.05deg) scaleX(0.989); letter-spacing: -0.026em; }
+  28.494% { transform: translate(3.11px, -0.31px) rotate(1.91deg) scaleX(0.987); letter-spacing: -0.031em; }
+  28.665% { transform: translate(1.56px, 0.59px) rotate(1.33deg) scaleX(0.985); letter-spacing: -0.035em; }
+  28.835% { transform: translate(2.56px, -0.56px) rotate(1.76deg) scaleX(0.983); letter-spacing: -0.039em; }
+  29.006% { transform: translate(2.82px, 0.19px) rotate(1.9deg) scaleX(0.981); letter-spacing: -0.044em; }
+  29.177% { transform: translate(1.55px, 0.35px) rotate(1.43deg) scaleX(0.979); letter-spacing: -0.048em; }
+  29.347% { transform: translate(4.09px, -0.76px) rotate(2.49deg) scaleX(0.977); letter-spacing: -0.053em; }
+  29.518% { transform: translate(1.02px, 0.77px) rotate(1.3deg) scaleX(0.976); letter-spacing: -0.057em; }
+  29.688% { transform: translate(4.42px, -0.33px) rotate(2.69deg) scaleX(0.974); letter-spacing: -0.061em; }
+  29.859% { transform: translate(1.74px, -0.35px) rotate(1.66deg) scaleX(0.972); letter-spacing: -0.066em; }
+  30.030% { transform: translate(3px, 0.00px) rotate(2.2deg) scaleX(0.97); letter-spacing: -0.07em; }
+  30.378% { transform: translate(-9px, 0.00px) rotate(-3.5deg) scaleX(1.05); letter-spacing: 0.07em; }
+  30.786% { transform: translate(3.5px, 0.00px) rotate(1.5deg) scaleX(0.985); letter-spacing: -0.03em; }
+  31.157% { transform: translate(-2.5px, 0.00px) rotate(-1deg) scaleX(1.01); letter-spacing: 0.025em; }
+  31.528% { transform: translate(1px, 0.00px) rotate(0.4deg) scaleX(0.998); letter-spacing: -0.008em; }
+  31.899% { transform: translate(-0.3px, 0.00px) rotate(-0.1deg) scaleX(1); letter-spacing: 0.002em; }
+  32.641%, 68.212% { transform: none; letter-spacing: 0; }
+  68.249% {   transform: translate(-56px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  68.694% {   transform: translate(-56px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  68.954% {   transform: translate(-58px, 2.50px) rotate(-1.5deg) scale(1.03, 0.93); letter-spacing: 0.02em; }
+  69.090% {   transform: translate(-51.33px, -4.89px) rotate(2.5deg) scale(1, 1); letter-spacing: 0em; }
+  69.189% {   transform: translate(-46.67px, -8.89px) rotate(2deg) scale(1, 1); letter-spacing: 0em; }
+  69.288% {   transform: translate(-42px, -12.00px) rotate(1.5deg) scale(1, 1); letter-spacing: 0em; }
+  69.387% {   transform: translate(-37.33px, -14.22px) rotate(1deg) scale(1, 1); letter-spacing: 0em; }
+  69.486% {   transform: translate(-32.67px, -15.56px) rotate(0.5deg) scale(1, 1); letter-spacing: 0em; }
+  69.585% {   transform: translate(-28px, -16.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  69.683% {   transform: translate(-23.33px, -15.56px) rotate(-0.5deg) scale(1, 1); letter-spacing: 0em; }
+  69.782% {   transform: translate(-18.67px, -14.22px) rotate(-1deg) scale(1, 1); letter-spacing: 0em; }
+  69.881% {   transform: translate(-14px, -12.00px) rotate(-1.5deg) scale(1, 1); letter-spacing: 0em; }
+  69.980% {   transform: translate(-9.33px, -8.89px) rotate(-2deg) scale(1, 1); letter-spacing: 0em; }
+  70.079% {   transform: translate(-4.67px, -4.89px) rotate(-2.5deg) scale(1, 1); letter-spacing: 0em; }
+  70.178% {   transform: translate(0px, 1.50px) rotate(0deg) scale(1.07, 0.9); letter-spacing: -0.05em; }
+  70.401% {   transform: translate(0px, -3.00px) rotate(0deg) scale(0.985, 1.04); letter-spacing: 0.01em; }
+  70.623% {   transform: translate(0px, 0.50px) rotate(0deg) scale(1.01, 0.98); letter-spacing: 0em; }
+  70.920% {   transform: translate(0px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+}
+
+@keyframes namegame-half-shake-right {
+  0%, 27.077%, 74.184%, 100% { transform: none; letter-spacing: 0; }
+  27.300% { transform: translate(-1.84px, 0.20px) rotate(-1.13deg) scaleX(1.000); letter-spacing: 0.000em; }
+  27.470% { transform: translate(-1.33px, -0.18px) rotate(-0.97deg) scaleX(0.998); letter-spacing: -0.004em; }
+  27.641% { transform: translate(-1.76px, 0.02px) rotate(-1.18deg) scaleX(0.996); letter-spacing: -0.009em; }
+  27.812% { transform: translate(-2px, 0.23px) rotate(-1.31deg) scaleX(0.994); letter-spacing: -0.013em; }
+  27.982% { transform: translate(-1.32px, -0.40px) rotate(-1.08deg) scaleX(0.992); letter-spacing: -0.018em; }
+  28.153% { transform: translate(-2.81px, 0.36px) rotate(-1.71deg) scaleX(0.991); letter-spacing: -0.022em; }
+  28.323% { transform: translate(-1.07px, -0.08px) rotate(-1.05deg) scaleX(0.989); letter-spacing: -0.026em; }
+  28.494% { transform: translate(-3.11px, -0.31px) rotate(-1.91deg) scaleX(0.987); letter-spacing: -0.031em; }
+  28.665% { transform: translate(-1.56px, 0.59px) rotate(-1.33deg) scaleX(0.985); letter-spacing: -0.035em; }
+  28.835% { transform: translate(-2.56px, -0.56px) rotate(-1.76deg) scaleX(0.983); letter-spacing: -0.039em; }
+  29.006% { transform: translate(-2.82px, 0.19px) rotate(-1.9deg) scaleX(0.981); letter-spacing: -0.044em; }
+  29.177% { transform: translate(-1.55px, 0.35px) rotate(-1.43deg) scaleX(0.979); letter-spacing: -0.048em; }
+  29.347% { transform: translate(-4.09px, -0.76px) rotate(-2.49deg) scaleX(0.977); letter-spacing: -0.053em; }
+  29.518% { transform: translate(-1.02px, 0.77px) rotate(-1.3deg) scaleX(0.976); letter-spacing: -0.057em; }
+  29.688% { transform: translate(-4.42px, -0.33px) rotate(-2.69deg) scaleX(0.974); letter-spacing: -0.061em; }
+  29.859% { transform: translate(-1.74px, -0.35px) rotate(-1.66deg) scaleX(0.972); letter-spacing: -0.066em; }
+  30.030% { transform: translate(-3px, 0.00px) rotate(-2.2deg) scaleX(0.97); letter-spacing: -0.07em; }
+  30.378% { transform: translate(9px, 0.00px) rotate(3.5deg) scaleX(1.05); letter-spacing: 0.07em; }
+  30.786% { transform: translate(-3.5px, 0.00px) rotate(-1.5deg) scaleX(0.985); letter-spacing: -0.03em; }
+  31.157% { transform: translate(2.5px, 0.00px) rotate(1deg) scaleX(1.01); letter-spacing: 0.025em; }
+  31.528% { transform: translate(-1px, 0.00px) rotate(-0.4deg) scaleX(0.998); letter-spacing: -0.008em; }
+  31.899% { transform: translate(0.3px, 0.00px) rotate(0.1deg) scaleX(1); letter-spacing: 0.002em; }
+  32.641%, 68.212% { transform: none; letter-spacing: 0; }
+  68.249% {   transform: translate(56px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  70.364% {   transform: translate(56px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  70.623% {   transform: translate(58px, 2.50px) rotate(1.5deg) scale(1.03, 0.93); letter-spacing: 0.02em; }
+  70.759% {   transform: translate(51.33px, -4.89px) rotate(-2.5deg) scale(1, 1); letter-spacing: 0em; }
+  70.858% {   transform: translate(46.67px, -8.89px) rotate(-2deg) scale(1, 1); letter-spacing: 0em; }
+  70.957% {   transform: translate(42px, -12.00px) rotate(-1.5deg) scale(1, 1); letter-spacing: 0em; }
+  71.056% {   transform: translate(37.33px, -14.22px) rotate(-1deg) scale(1, 1); letter-spacing: 0em; }
+  71.155% {   transform: translate(32.67px, -15.56px) rotate(-0.5deg) scale(1, 1); letter-spacing: 0em; }
+  71.254% {   transform: translate(28px, -16.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+  71.353% {   transform: translate(23.33px, -15.56px) rotate(0.5deg) scale(1, 1); letter-spacing: 0em; }
+  71.452% {   transform: translate(18.67px, -14.22px) rotate(1deg) scale(1, 1); letter-spacing: 0em; }
+  71.550% {   transform: translate(14px, -12.00px) rotate(1.5deg) scale(1, 1); letter-spacing: 0em; }
+  71.649% {   transform: translate(9.33px, -8.89px) rotate(2deg) scale(1, 1); letter-spacing: 0em; }
+  71.748% {   transform: translate(4.67px, -4.89px) rotate(2.5deg) scale(1, 1); letter-spacing: 0em; }
+  71.847% {   transform: translate(0px, 1.50px) rotate(0deg) scale(1.07, 0.9); letter-spacing: -0.05em; }
+  72.070% {   transform: translate(0px, -3.00px) rotate(0deg) scale(0.985, 1.04); letter-spacing: 0.01em; }
+  72.292% {   transform: translate(0px, 0.50px) rotate(0deg) scale(1.01, 0.98); letter-spacing: 0em; }
+  72.589% {   transform: translate(0px, 0.00px) rotate(0deg) scale(1, 1); letter-spacing: 0em; }
+}
+
+.namegame-word-gap {
+  animation: namegame-word-gap 26.96s linear infinite;
+}
+
+.namegame-half-left {
+  transform-origin: 50% 100%;
+  animation: namegame-half-shake-left 26.96s linear infinite;
+}
+
+.namegame-half-right {
+  transform-origin: 50% 100%;
+  animation: namegame-half-shake-right 26.96s linear infinite;
+}
+
+/* The pen writes the letters one after another, then wipes them off from the last letter back to the first. */
+.namegame-pen {
+  stroke-dasharray: 1 2;
+  animation-duration: 26.96s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  animation-iteration-count: infinite;
+}
+
+@keyframes namegame-pen-0 {
+  0%, 31.899% { stroke-dashoffset: 1.05; }
+  32.626%, 67.886% { stroke-dashoffset: 0; }
+  68.249%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-0 {
+  animation-name: namegame-pen-0;
+}
+
+@keyframes namegame-pen-1 {
+  0%, 32.759% { stroke-dashoffset: 1.05; }
+  33.220%, 67.589% { stroke-dashoffset: 0; }
+  67.819%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-1 {
+  animation-name: namegame-pen-1;
+}
+
+@keyframes namegame-pen-2 {
+  0%, 33.353% { stroke-dashoffset: 1.05; }
+  33.725%, 67.336% { stroke-dashoffset: 0; }
+  67.522%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-2 {
+  animation-name: namegame-pen-2;
+}
+
+@keyframes namegame-pen-3 {
+  0%, 33.859% { stroke-dashoffset: 1.05; }
+  34.541%, 66.928% { stroke-dashoffset: 0; }
+  67.269%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-3 {
+  animation-name: namegame-pen-3;
+}
+
+@keyframes namegame-pen-4 {
+  0%, 34.675% { stroke-dashoffset: 1.05; }
+  35.135%, 66.631% { stroke-dashoffset: 0; }
+  66.862%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-4 {
+  animation-name: namegame-pen-4;
+}
+
+@keyframes namegame-pen-5 {
+  0%, 35.269% { stroke-dashoffset: 1.05; }
+  35.588%, 66.405% { stroke-dashoffset: 0; }
+  66.564%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-5 {
+  animation-name: namegame-pen-5;
+}
+
+@keyframes namegame-pen-6 {
+  0%, 35.721% { stroke-dashoffset: 1.05; }
+  36.350%, 66.024% { stroke-dashoffset: 0; }
+  66.338%, 100% { stroke-dashoffset: 1.05; }
+}
+
+.namegame-pen-6 {
+  animation-name: namegame-pen-6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .namegame-word-gap {
+    display: none;
+  }
+}
+
+/* Two-thumb range slider (name length filter). Two range inputs are stacked; only the thumbs take clicks. */
+.namegame-range {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.namegame-range::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 20px;
+}
+
+.namegame-range::-moz-range-track {
+  background: transparent;
+  height: 20px;
+}
+
+.namegame-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--namegame-accent);
+  box-shadow: 0 2px 4px rgba(20, 26, 10, 0.18);
+  cursor: pointer;
+}
+
+.namegame-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--namegame-accent);
+  box-shadow: 0 2px 4px rgba(20, 26, 10, 0.18);
+  cursor: pointer;
+}
+
+.namegame-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--namegame-accent);
+  outline-offset: 2px;
+}
+
+.namegame-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--namegame-accent);
+  outline-offset: 2px;
+}
+
+/*
+ * Thin scrollbar for the filter menu's choices. The seek bar is drawn as a 1.5px line inside an 8px
+ * wide scrollbar (a gradient is used because borders snap to whole pixels), grows to 4px while the
+ * list is hovered, and the up and down arrows are removed. Firefox cannot set a width this fine,
+ * so it gets its own thin scrollbar instead (setting scrollbar-width would switch off the rules below in Chrome).
+ */
+.namegame-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.namegame-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.namegame-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.namegame-scroll::-webkit-scrollbar-thumb {
+  background-image: linear-gradient(
+    to right,
+    transparent 3.25px,
+    #bbc190 3.25px,
+    #bbc190 4.75px,
+    transparent 4.75px
+  );
+  background-repeat: no-repeat;
+}
+
+.namegame-scroll:hover::-webkit-scrollbar-thumb {
+  background-image: linear-gradient(
+    to right,
+    transparent 2px,
+    var(--namegame-accent) 2px,
+    var(--namegame-accent) 6px,
+    transparent 6px
+  );
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .namegame-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #bbc190 transparent;
+  }
+}
+
+/* The floating shortlist: when a name is added while it is folded, its chip shows where a name of the open list would be (a little up and left of the round button) for about
+   2 seconds, then shrinks down into it, and the button gives a small pulse as the chip lands (2.75s in all:
+   0.25s fade in, 2s held, 0.5s into the button). */
+@keyframes namegame-fly {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  9% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fly-x, 0px), var(--fly-y, 52px)) scale(0.25);
+  }
+}
+
+@keyframes namegame-pulse {
+  0%,
+  88% {
+    transform: scale(1);
+  }
+  94% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes namegame-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  9%,
+  82% {
+    opacity: 1;
+  }
+}
+
+.namegame-fly {
+  animation: namegame-fly 2.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transform-origin: right bottom;
+}
+
+.namegame-pulse {
+  animation: namegame-pulse 2.75s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .namegame-fly {
+    animation: namegame-fade 2.75s linear forwards;
+  }
+  .namegame-pulse {
+    animation: none;
+  }
+}
+
+/* The floating shortlist opening: each part rises a little and fades in, one after the other (the wait comes from --stack-delay). */
+@keyframes namegame-stack-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes namegame-stack-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.namegame-stack-in {
+  animation: namegame-stack-in 280ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: var(--stack-delay, 0ms);
+  transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .namegame-stack-in {
+    animation: namegame-stack-fade 200ms linear both;
+    animation-delay: 0ms;
+  }
+}
+
+/* The question screen's button turns into the two-in-one button once every match-up is answered. */
+@keyframes namegame-cta-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.namegame-cta-in {
+  animation: namegame-cta-in 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .namegame-cta-in {
+    animation: none;
+  }
+}
+
+/* Question screen: tapping a card releases a copy of its icon from the tap point. It pops bigger, floats up and fades out. */
+@keyframes namegame-icon-burst {
+  0% {
+    transform: translateY(0) scale(0.9);
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-90px) scale(2);
+    opacity: 0;
+  }
+}
+
+.namegame-icon-burst {
+  animation: namegame-icon-burst 0.8s cubic-bezier(0.25, 0.6, 0.35, 1) forwards;
+  transform-origin: center;
+}
+
+/* Question 2 (chat): each new bubble slides up a little and fades in. */
+@keyframes namegame-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.namegame-bubble-in {
+  animation: namegame-bubble-in 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .namegame-bubble-in {
+    animation: none;
+  }
+}
+
+/* Question 4: a guest waiting in the queue shows its lightest shade and takes a slightly deeper one (its tone at 50% over white) when its row is hovered or focused; the icon line is the strong colour in both. */
+.party-row:hover .party-orb,
+.party-row:focus-visible .party-orb {
+  background-color: color-mix(in srgb, var(--orb-tone) 50%, white) !important;
+}
+
+/* Question 5: a front page lifts and straightens a little when it, or the label under it, is hovered or keyboard-focused (not after a mouse click, which leaves focus on the page); an unpicked page also gets a stronger ordinary drop shadow. */
+.future-page {
+  transform: translateY(var(--lift)) rotate(var(--tilt));
+}
+.future-wrap:hover .future-page,
+.future-wrap:has(:focus-visible) .future-page {
+  transform: translateY(calc(var(--lift) - 8px)) rotate(calc(var(--tilt) * 0.25));
+}
+.future-wrap:hover .future-page[aria-pressed="false"],
+.future-wrap:has(:focus-visible) .future-page[aria-pressed="false"] {
+  box-shadow: 0 6px 14px rgba(41, 51, 20, 0.14) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .future-wrap:hover .future-page,
+  .future-wrap:has(:focus-visible) .future-page {
+    transform: translateY(var(--lift)) rotate(var(--tilt));
+  }
+}
+
+/* Question 6 (mocktail glass): the liquid rises from the bottom of the glass when a style is picked and drains when none is; a topping drops in from above and slides when it changes place (one pick, then two). */
+.naming-rise {
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.naming-topping {
+  transition: transform 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
+  animation: naming-topping-in 0.45s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+@keyframes naming-topping-in {
+  from {
+    opacity: 0;
+    margin-top: -24px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .naming-rise,
+  .naming-topping {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Question 5: a picked page keeps the hovered look (lifted 18px, straight) after the pointer leaves, and does not lift further when hovered again. */
+.future-wrap:hover .future-page[aria-pressed="true"],
+.future-wrap:has(:focus-visible) .future-page[aria-pressed="true"] {
+  transform: translateY(var(--lift)) rotate(var(--tilt));
+}
+
+/* Question 7: the board still scrolls sideways in a narrow window (touch, trackpad, keys) but shows no scrollbar. */
+.namegame-no-scrollbar {
+  scrollbar-width: none;
+}
+.namegame-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Suggestions page: a new batch of cards slides in from the right while the older batch slides out to the left (FR-SESS-6). */
+@keyframes batch-in {
+  from { transform: translateX(110%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes batch-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-110%); opacity: 0; }
+}
+@keyframes batch-in-left {
+  from { transform: translateX(-110%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes batch-out-right {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(110%); opacity: 0; }
+}
+.batch-in-left { animation: batch-in-left 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.batch-out-right { animation: batch-out-right 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.batch-in { animation: batch-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.batch-out { animation: batch-out 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .batch-in, .batch-out, .batch-in-left, .batch-out-right { animation-duration: 1ms; }
+}

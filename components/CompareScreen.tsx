@@ -1,0 +1,123 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { CompareAddCard } from "@/components/CompareAddCard";
+import { CompareCard, type CompareCardData } from "@/components/CompareCard";
+import { StandoutChip } from "@/components/CompareParts";
+import { EMPTY_FILTERS, FiltersBar, type FilterState } from "@/components/FiltersBar";
+import { Wordmark } from "@/components/Wordmark";
+import { toCompareCard } from "@/lib/adapters";
+import { shortlistRecords } from "@/lib/session/session";
+import { useSession } from "@/lib/session/SessionProvider";
+import { DEFAULT_ENDINGS, nameId, SHORTLIST_MAX } from "@/lib/types";
+
+type StandoutKey = "endings" | "easy" | "fit" | "memorable";
+
+const freeCount = (c: CompareCardData) => c.domains.filter((d) => d.status === "available").length;
+
+// Who leads each measure: every name that has the best value (ties all count). The PRD shows bands and never ranks
+// names, so standouts are a new idea that needs a decision (docs/progress.md, Compare screen).
+const STANDOUTS: { key: StandoutKey; title: string; score: (c: CompareCardData) => number }[] = [
+  { key: "endings", title: "Most endings free", score: freeCount },
+  { key: "easy", title: "Easiest to say", score: (c) => c.easyToSay },
+  { key: "fit", title: "Strongest fit", score: (c) => c.fit },
+  { key: "memorable", title: "Most memorable", score: (c) => c.memorable },
+];
+
+/**
+ * The Compare screen (docs/03-PRD-humanized.md section 6.11, docs/01-user-flow.md section 9), built from the Figma frame
+ * `Compare screen · all cards in the Milletly card design` (node 404:89): the wordmark, a strip of standouts and one card
+ * per name with every fact on it. The names are the session's shortlist (lib/session), so picking a card on the
+ * suggestions page puts it here, and a name added here joins the same shortlist as "Yours". Removing a name unpicks it
+ * (FR-CMP-6). The domain results and the pointers on each card are made-up (lib/mock); the header actions and the
+ * Endings toolbar drawn in earlier Figma versions are not in the final frame, so they are not built.
+ */
+export function CompareScreen() {
+  const router = useRouter();
+  const { session, addOwn, removeFromShortlist } = useSession();
+  const [selected, setSelected] = useState<StandoutKey | null>("fit");
+  // The Extension filter from the suggestions screen. It starts with the three endings the cards show; ticking or removing endings changes the domains on every card, and with none chosen no domain shows.
+  const [filters, setFilters] = useState<FilterState>({ ...EMPTY_FILTERS, endings: [...DEFAULT_ENDINGS] });
+
+  const names = useMemo(() => (session ? shortlistRecords(session).map((r) => toCompareCard(r, filters.endings)) : []), [session, filters.endings]);
+
+  const leaders = useMemo(() => {
+    const out = {} as Record<StandoutKey, string[]>;
+    for (const s of STANDOUTS) {
+      const best = Math.max(...names.map(s.score));
+      out[s.key] = names.filter((n) => s.score(n) === best).map((n) => n.name);
+    }
+    return out;
+  }, [names]);
+
+  const lit = selected && names.length > 0 ? leaders[selected] : [];
+
+  // The add card is never shorter than the card just before it, whatever that card shows (more or fewer domains).
+  const gridRef = useRef<HTMLElement>(null);
+  const [prevHeight, setPrevHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const cards = gridRef.current?.querySelectorAll("article");
+    const last = cards && cards.length ? cards[cards.length - 1] : null;
+    if (!last) {
+      setPrevHeight(undefined);
+      return;
+    }
+    const ro = new ResizeObserver(() => setPrevHeight(Math.round(last.getBoundingClientRect().height)));
+    ro.observe(last);
+    return () => ro.disconnect();
+  }, [names]);
+
+  if (!session) return null;
+
+  return (
+    <div className="min-h-screen px-4 pb-16 pt-10 font-[family-name:var(--font-inter)] sm:px-14">
+      <div className="mx-auto flex max-w-[1256px] flex-col gap-6">
+        <header>
+          <Wordmark />
+        </header>
+
+        <h1 className="sr-only">Compare your shortlist</h1>
+
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="relative z-10">
+            <FiltersBar only="extension" value={filters} onChange={setFilters} />
+          </div>
+          {names.length > 0 && (
+            <section aria-label="Standouts" className="flex flex-wrap justify-end gap-2">
+              {STANDOUTS.map((s) => (
+                <StandoutChip
+                  key={s.key}
+                  label={s.title}
+                  selected={selected === s.key}
+                  onToggle={() => setSelected((cur) => (cur === s.key ? null : s.key))}
+                />
+              ))}
+            </section>
+          )}
+        </div>
+
+        <section ref={gridRef} aria-label="Names" className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {names.map((n) => (
+            <CompareCard
+              key={n.name}
+              data={n}
+              highlighted={lit.includes(n.name)}
+              dimmed={selected !== null && names.length > 1 && !lit.includes(n.name)}
+              // Removing a name is the same as unpicking it (FR-CMP-6). Compare stays open even with fewer than 2 names.
+              onRemove={() => removeFromShortlist(nameId(n.name))}
+            />
+          ))}
+          <CompareAddCard
+            minHeight={prevHeight}
+            full={names.length >= SHORTLIST_MAX}
+            onAdd={(name) => addOwn(name) === "added"}
+            // Back to generating with everything kept (FR-CMP-7).
+            onGenerate={() => router.push("/suggestions")}
+          />
+        </section>
+      </div>
+    </div>
+  );
+}
