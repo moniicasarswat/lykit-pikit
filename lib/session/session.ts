@@ -43,7 +43,7 @@ export type Session = {
 };
 
 export const SESSION_VERSION = 1;
-export const STORAGE_KEY = "lykit-session";
+export const STORAGE_KEY = "namegame-session";
 
 // MADE-UP inferred filters for a session started from a description: the real ones come from the analysis of the
 // description (FR-ANA), which is not built. They are the filters the suggestions screen was designed with.
