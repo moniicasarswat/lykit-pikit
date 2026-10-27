@@ -27,14 +27,16 @@ export function toNameCard(record: NameRecord, index: number, check?: DomainChec
     brand: brandFor(record.name, record.origin),
     domainChips: chips,
     cardState,
+    domainWord: record.domainWord,
     arrangement: ARRANGEMENTS[index % ARRANGEMENTS.length],
   };
 }
 
-export function toCompareCard(record: NameRecord, endings: readonly string[] = DEFAULT_ENDINGS, check?: DomainCheck): CompareCardData {
+export function toCompareCard(record: NameRecord, endings: readonly string[] = DEFAULT_ENDINGS, check?: DomainCheck, live = false): CompareCardData {
   const brand = brandFor(record.name, record.origin);
-  const s = mockScores(record.name);
-  const base = domainBase(record.name);
+  // The bands the AI gave a generated name; length and word commonality (and every pointer of a typed-in name) are still made up.
+  const s = { ...mockScores(record.name), ...record.scores };
+  const base = record.domainWord ?? domainBase(record.name);
   // Ready: one row per ending with its result. Checking or failed: the same rows, but without a result yet.
   const domains: CompareCardData["domains"] = !check
     ? mockDomains(record.name, endings).map((d) => ({ domain: d.domain, status: d.status }))
@@ -52,5 +54,7 @@ export function toCompareCard(record: NameRecord, endings: readonly string[] = D
     memorable: s.memorable,
     length: s.length,
     wordCommonality: s.wordCommonality,
+    // With the real providers a name without ratings (typed in, not rated yet) shows quiet placeholders until Gemini has rated it (no made-up values).
+    scoring: live && !record.scores ? true : undefined,
   };
 }

@@ -3,11 +3,36 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FilterState } from "@/components/FiltersBar";
+import { registerLooks } from "@/components/nameLooks";
+import { countryByCode } from "@/lib/countries";
+import { registerDomainWords } from "@/lib/domainChecks";
+import { assignColours } from "@/lib/looks";
 import type { QuestionCategory } from "@/lib/questions";
 import { gatesAskedOf, newSession, SESSION_VERSION, sinceAnchorOf, STORAGE_KEY, type BatchSource, type Gate, type Session } from "@/lib/session/session";
-import { nameId, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
+import { nameId, SHORTLIST_MAX, type Analysis, type NameRecord, type NameScores } from "@/lib/types";
 
 type AddResult = "added" | "duplicate" | "full" | "empty";
+
+/** The parts of a session that Gemini's reading of the description sets: the filters and the Extension endings. */
+function appliedAnalysis(s: Session, a: Analysis): Partial<Session> {
+  const region = countryByCode(a.country)?.name;
+  const filters = {
+    ...s.filters,
+    regions: region ? [region] : [],
+    businessTypes: a.businessType ? [a.businessType] : [],
+    styles: a.styles,
+    length: a.length,
+    endings: a.endings,
+    endingMatch: a.endingMatch,
+  };
+  return {
+    filters,
+    country: a.country,
+    businessTypeExtras: a.businessType ? [a.businessType] : [],
+    checkEndings: a.endings,
+    endingMatch: a.endingMatch,
+  };
+}
 
 type SessionApi = {
   /** False until the session has been read from the tab; screens wait for it so nothing flashes or redirects early. */
@@ -18,7 +43,9 @@ type SessionApi = {
   clear: () => void;
   /** Adds a batch of generated names and shows it. */
   /** Adds a batch. `source` says why (default: Load more or the first batch); it moves the count toward the next question gate. */
-  addBatch: (batch: NameRecord[], source?: BatchSource) => void;
+  addBatch: (batch: NameRecord[], source?: BatchSource, analysis?: Analysis) => void;
+  /** Stores the ratings Gemini gave names (typed-in names are scored on Compare). */
+  setScores: (scores: Record<string, NameScores>) => void;
   setView: (view: number) => void;
   /** Picks or unpicks a name on the shortlist. "full" when it already has 10 (FR-SHORT-3). */
   toggleShortlist: (record: NameRecord) => "added" | "removed" | "full";
@@ -30,6 +57,8 @@ type SessionApi = {
   /** Stores an answer. With `category`, it also records the category the gate asked last (the rotation A, B, C). */
   setAnswer: (questionId: number, answer: unknown, category?: QuestionCategory) => void;
   setPendingGate: (gate: Gate | null) => void;
+  /** The Extension menu's Check button: the chosen endings become the Extension filter and the endings every name is checked for. No batch is made. */
+  setCheckEndings: (endings: string[], match: "any" | "all") => void;
 };
 
 const Ctx = createContext<SessionApi | null>(null);
@@ -70,6 +99,10 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
       return;
     }
     const stored = readStored();
+    if (stored) {
+      registerLooks(Object.values(stored.names));
+      registerDomainWords(Object.values(stored.names));
+    }
     ref.current = stored;
     setSession(stored);
     setReady(true);
@@ -94,9 +127,16 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
       session,
       start: (flow, description) => commit(newSession(flow, description)),
       clear: () => commit(null),
-      addBatch: (batch, source = "more") =>
+      addBatch: (rawBatch, source = "more", analysis) => {
+        // The colour of each name (one of seven, picked from its letters, three different ones in a batch) is stored on the record and found by name on every screen (FR-CARD-7).
+        const colours = assignColours(rawBatch.map((r) => r.name));
+        const batch = rawBatch.map((r) => (r.colour ? r : { ...r, colour: colours.get(r.name.trim().toLowerCase()) }));
+        registerLooks(batch);
+        registerDomainWords(batch); // and the word its domain is built from, when it is not the name
         update((s) => ({
           ...s,
+          // Batch 1: what Gemini read from the description becomes the chips (region, business type, styles, length) and the Extension endings.
+          ...(analysis ? appliedAnalysis(s, analysis) : {}),
           names: { ...s.names, ...Object.fromEntries(batch.map((r) => [r.id, r])) },
           batches: [...s.batches, batch.map((r) => r.id)],
           view: s.batches.length + 1,
@@ -104,7 +144,8 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
           // a batch made by a filter or a suggestion is a new starting point and does not count.
           sinceAnchor: source === "change" ? 0 : source === "gate" ? 1 : sinceAnchorOf(s) + 1,
           gatesAsked: source === "gate" ? gatesAskedOf(s) + 1 : gatesAskedOf(s),
-        })),
+        }));
+      },
       setView: (view) => update((s) => ({ ...s, view })),
       toggleShortlist: (record) => {
         const s = ref.current;
@@ -136,6 +177,12 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
       setAnswer: (questionId, answer, category) =>
         update((s) => ({ ...s, answers: { ...s.answers, [questionId]: answer }, lastCategory: category ?? s.lastCategory ?? null })),
       setPendingGate: (pendingGate) => update((s) => ({ ...s, pendingGate })),
+      setScores: (scores) =>
+        update((s) => ({
+          ...s,
+          names: Object.fromEntries(Object.entries(s.names).map(([id, r]) => [id, scores[id] ? { ...r, scores: scores[id] } : r])),
+        })),
+      setCheckEndings: (endings, match) => update((s) => ({ ...s, checkEndings: endings, endingMatch: match, filters: { ...s.filters, endings, endingMatch: match } })),
     }),
     [ready, session, commit, update],
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { LoadingBar } from "@/components/CtaButton";
 import { FailedIcon } from "@/components/FailedIcon";
@@ -56,6 +56,8 @@ export type NameCardProps = {
   brand?: NameBrand;
   /** Defaults to "chips-above-left". */
   arrangement?: NameCardArrangement;
+  /** The word the domain is built from when it is a prefix or suffix version of the name (the label under the name then shows it). */
+  domainWord?: string;
   className?: string;
 };
 
@@ -95,14 +97,37 @@ function DomainChipBadge({ chip }: { chip: DomainChip }) {
   );
 }
 
+// The dashed connector under (or over) the chips is as wide as the chips themselves, at most 164px (the width three chips fill) and at least 32px, with a small
+// dip toward the header. It is left out when no ending is chosen, so there are no chips to connect.
+const CONNECTOR_MAX = 164;
+const CONNECTOR_MIN = 32;
+const DIP_HALF = 11; // the dip is 22px wide and 10px deep (the line is 10px tall)
+
+/**
+ * The dashed connector as three pieces (line, dip, line), each starting its dash pattern at its right end, as in Figma. `y0` is the line's height in the 10px
+ * box and `y1` the dip's; `dipX` is where the dip sits (null: the middle). For the full 164px width this draws exactly the Figma connector.
+ */
+function connectorPaths(w: number, y0: number, y1: number, dipX: number | null): string[] {
+  const c = Math.min(Math.max(dipX ?? w / 2, 15), w - 15);
+  const k = Math.min(27, c, w - c); // how far the middle piece reaches to each side of the dip
+  const right = c + k;
+  const left = c - k;
+  const paths: string[] = [];
+  if (w - right > 0.5) paths.push(`M${w},${y0} L${right},${y0}`);
+  paths.push(`M${right},${y0} L${c + DIP_HALF},${y0} L${c},${y1} L${c - DIP_HALF},${y0} L${left},${y0}`);
+  if (left > 0.5) paths.push(`M${left},${y0} L0,${y0}`);
+  return paths;
+}
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 type ArrangementSpec = {
   /** Where the chips area (chips + dashed connector) attaches to the header */
   chipsArea: CSSProperties;
   /** True when the area hangs below the header, so the connector comes first */
   connectorFirst: boolean;
-  /** Dashed connector in a 164 x 10 box, dipping toward the header. Three pieces
-   *  (line, dip, line), each starting its dash pattern at its right end, as in Figma. */
-  connectorPaths: string[];
+  /** The dashed connector: the line's height and the dip's height in its 10px box, and where the dip sits (null: the middle). See connectorPaths. */
+  connector: { y0: number; y1: number; dipX: number | null };
   panel: CSSProperties;
   /** Positioned on the card, not inside the panel, so the panel covers its inner half. */
   pointer: CSSProperties;
@@ -126,7 +151,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
   "chips-above-left": {
     chipsArea: { left: -30, bottom: "calc(100% + 4px)" },
     connectorFirst: false,
-    connectorPaths: ["M164,0 L109,0", "M109.01,0 L93,0 L82,10 L71.04,0 L55,0", "M55,0 L0,0"],
+    connector: { y0: 0, y1: 10, dipX: null },
     panel: { left: 114, top: "calc(100% + 23px)" },
     pointer: { left: 169.3, top: "calc(100% + 15.3px)" },
     rise: { chips: rise(RISE_PX, "bottom"), panel: rise(-RISE_PX, "top") },
@@ -134,11 +159,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
   "chips-below-right": {
     chipsArea: { left: 118, top: "calc(100% + 4px)" },
     connectorFirst: true,
-    connectorPaths: [
-      "M164,10 L123.19,10",
-      "M123.18,10 L70.11,10 L59.11,0 L48.15,10 L40.81,10",
-      "M40.81,10 L0,10",
-    ],
+    connector: { y0: 10, y1: 0, dipX: 59.11 },
     panel: { left: -50, bottom: "calc(100% + 23px)" },
     pointer: { left: 91.3, bottom: "calc(100% + 15.7px)" },
     rise: { chips: rise(-RISE_PX, "top"), panel: rise(RISE_PX, "bottom") },
@@ -146,11 +167,7 @@ const ARRANGEMENTS: Record<NameCardArrangement, ArrangementSpec> = {
   "chips-above-right": {
     chipsArea: { left: 118, bottom: "calc(100% + 4px)" },
     connectorFirst: false,
-    connectorPaths: [
-      "M164,0 L123.19,0",
-      "M123.18,0 L70.11,0 L59.11,10 L48.15,0 L40.81,0",
-      "M40.81,0 L0,0",
-    ],
+    connector: { y0: 0, y1: 10, dipX: 59.11 },
     panel: { left: -50, top: "calc(100% + 23px)" },
     pointer: { left: 121.3, top: "calc(100% + 15.3px)" },
     rise: { chips: rise(RISE_PX, "bottom"), panel: rise(-RISE_PX, "top") },
@@ -174,14 +191,31 @@ export function NameCard({
   accentColor,
   brand,
   arrangement = "chips-above-left",
+  domainWord,
   className = "",
 }: NameCardProps) {
   const statusRegionId = useId();
+  // The connector is as wide as the chips on the row (see connectorPaths): measured from the chips, again once the fonts are in.
+  const chipsRef = useRef<HTMLUListElement>(null);
+  const [chipsWidth, setChipsWidth] = useState(CONNECTOR_MAX);
+  const chipKey = domainChips.map((c) => c.suffix).join("|");
+  useIsomorphicLayoutEffect(() => {
+    const measure = () => {
+      const kids = Array.from(chipsRef.current?.children ?? []) as HTMLElement[];
+      if (kids.length === 0) return;
+      const total = kids.reduce((sum, k) => sum + k.offsetWidth, 0) + 6 * (kids.length - 1); // 6px between chips
+      setChipsWidth(Math.max(CONNECTOR_MIN, Math.min(CONNECTOR_MAX, Math.round(total))));
+    };
+    measure();
+    void document.fonts?.ready.then(measure);
+  }, [chipKey, cardState]);
+  const noChips = cardState === "ready" && domainChips.length === 0;
+  const connectorWidth = cardState === "ready" ? chipsWidth : CONNECTOR_MAX;
   const spec = ARRANGEMENTS[arrangement];
   const fill = brand?.fill ?? accentColor ?? "#E4E7CA";
   const nameColor = brand?.color ?? "#8F9A34";
   // The name as a domain label, without an ending.
-  const domainLabel = domainSlug(name);
+  const domainLabel = domainSlug(domainWord ?? name);
 
   return (
     // The chip row and reasons panel sit outside this element's own box
@@ -236,6 +270,8 @@ export function NameCard({
             {/* The domain name under the name, without an ending (Inter Regular 14px). */}
             {domainLabel && (
               <p className="max-w-full truncate font-[family-name:var(--font-inter)] font-normal" style={{ fontSize: 14, lineHeight: "20px", color: nameColor }}>
+                {/* "domain: " in a lighter shade of the name's colour (70 per cent of it over the card's fill), then the domain word in the full colour. The words are Inter light italic, 12px (the domain word is 14px). */}
+                <span className="text-[12px] font-light italic" style={{ color: `color-mix(in srgb, ${nameColor} 70%, ${fill})` }}>domain: </span>
                 {domainLabel}
               </p>
             )}
@@ -302,7 +338,7 @@ export function NameCard({
           {cardState === "ready" && (
             // -mx-px: the browser sets Inter a fraction wider than Figma, and the
             // three sample chips fill the 164px row exactly there.
-            <ul className="-mx-px flex flex-wrap justify-center gap-1.5">
+            <ul ref={chipsRef} className="-mx-px flex flex-wrap justify-center gap-1.5">
               {domainChips.map((chip) => (
                 <DomainChipBadge key={chip.suffix} chip={chip} />
               ))}
@@ -310,25 +346,19 @@ export function NameCard({
           )}
         </div>
 
-        <svg
-          aria-hidden="true"
-          className="block shrink-0 overflow-visible"
-          width="164"
-          height="10"
-          viewBox="0 0 164 10"
-        >
-          {spec.connectorPaths.map((d) => (
-            <path
-              key={d}
-              d={d}
-              fill="none"
-              stroke="var(--namegame-accent)"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-              strokeLinecap="round"
-            />
-          ))}
-        </svg>
+        {!noChips && (
+          <svg
+            aria-hidden="true"
+            className="block shrink-0 self-center overflow-visible"
+            width={connectorWidth}
+            height="10"
+            viewBox={`0 0 ${connectorWidth} 10`}
+          >
+            {connectorPaths(connectorWidth, spec.connector.y0, spec.connector.y1, spec.connector.dipX).map((d) => (
+              <path key={d} d={d} fill="none" stroke="var(--namegame-accent)" strokeWidth="1.5" strokeDasharray="4 4" strokeLinecap="round" />
+            ))}
+          </svg>
+        )}
       </div>
 
       {/* Reasons panel: 236px wide, 23px clear of the header. */}
@@ -337,7 +367,7 @@ export function NameCard({
         style={{ ...spec.panel, ...spec.rise.panel }}
       >
         {/* -mr-1 for the same reason as the chip row: lines that fit in Figma can run ~1% wider here. */}
-        <ul className="-mr-1 space-y-1.5 text-sm font-normal italic leading-[16.8px] text-[#95987D]">
+        <ul className="-mr-1 space-y-1.5 text-[12px] font-normal italic leading-[14.4px] text-[#95987D]">
           {reasons.map((reason, i) => (
             <li key={i} className="flex gap-2">
               <CheckIcon className="h-4 w-4 shrink-0 text-[#047857]" />
