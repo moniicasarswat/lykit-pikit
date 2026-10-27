@@ -1,4 +1,5 @@
 import type { NameStyle } from "@/components/NameCard";
+import type { ColourId } from "@/lib/looks";
 
 /**
  * The shapes shared by every screen, so one name is described once. PRD section 10.5 (client session state) and
@@ -23,7 +24,35 @@ export type NameRecord = {
   origin: NameOrigin;
   /** Exactly three short reasons (FR-GEN-3); a typed-in name has none. */
   reasons?: [string, string, string];
+  /** The colour of the name's card (FR-GEN-15, Appendix F): one of seven, picked by the code, never by Gemini. Missing: the colour its letters give. */
+  colour?: ColourId;
+  /** The word the domain is built from when it is not the name itself ("letshyphen" for "Hyphen"): a prefix or suffix version that is free in the asked endings. Missing: the name. */
+  domainWord?: string;
+  /** The bands Gemini gave the name (from its own generation call, or from /api/score for a typed-in name). Missing: not scored yet. */
+  scores?: NameScores;
 };
+
+/** How common the name's words are: Gemini's own judgement (the licensed word list of PRD decision O6 is not set up). */
+export type Commonality = "Low" | "Medium" | "High";
+export type NameScores = Pick<Scores, "easyToSay" | "fit" | "memorable"> & { wordCommonality?: Commonality };
+
+/**
+ * What Gemini read from the description on batch 1 (PRD FR-ANA-1) and the visitor's session applies as chips: the filters (country as a region,
+ * business type, preferred styles, length) and the Extension endings with how to read them. `country` is an ISO code; `scope` says if the Regional style
+ * may apply.
+ */
+export type Analysis = {
+  country: string;
+  scope: "local" | "national" | "global" | "unknown";
+  businessType: string;
+  styles: string[];
+  length: [number, number] | null;
+  endings: string[];
+  endingMatch: "any" | "all";
+};
+
+/** A batch as the screens receive it: the names, the analysis (batch 1 only) and a note when the domain rule had to be relaxed. */
+export type Batch = { names: NameRecord[]; analysis?: Analysis; note?: "few-matches" };
 
 export type DomainStatus = "available" | "taken";
 

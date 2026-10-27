@@ -20,3 +20,7 @@ Thumbs.db
 
 # local Claude settings
 .claude/settings.local.json
+
+# Gemini request counter and cached replies (can hold prompts)
+.gemini-cache/
+.gemini-usage.json

@@ -20,6 +20,7 @@ import { withRetry } from "@/lib/providers/retry";
 import { pickNextQuestion, questionById } from "@/lib/questions";
 import { gateDue, gatesAskedOf, recordsOf, type BatchSource } from "@/lib/session/session";
 import { useSession } from "@/lib/session/SessionProvider";
+import { regionalLanguageOf } from "@/lib/countries";
 import { BATCH_SIZE, DEFAULT_ENDINGS, nameId, SESSION_BATCHES, SHORTLIST_MAX, type NameRecord } from "@/lib/types";
 
 const SLIDE_MS = 500; // how long the older batch takes to slide out (keep in step with .batch-out in globals.css)
@@ -79,7 +80,7 @@ type SuggestionsScreenProps = {
  */
 export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: SuggestionsScreenProps) {
   const router = useRouter();
-  const { session, setView, addBatch, toggleShortlist, addOwn, removeFromShortlist, setFilters, setNotes, setAnswer, setPendingGate } = useSession();
+  const { session, setView, addBatch, toggleShortlist, addOwn, removeFromShortlist, setFilters, setNotes, setAnswer, setPendingGate, setCheckEndings } = useSession();
   const [limitMessage, setLimitMessage] = useState(false);
   const [leaving, setLeaving] = useState<{ batch: number; dir: "left" | "right" } | null>(null); // the batch sliding out, and which way
   // A new batch pops out of the background, but only once the old one has left, and its cards pop one by one in a random order.
@@ -92,8 +93,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   const view = session?.view ?? 0;
   const batch = batches[view - 1] ?? [];
   // The domain check of every name shown so far: a card reads "Checking domains" until its own check is done (FR-CARD-3).
-  const { checkFor, retryFor } = useDomainChecks(batches.flat().map((r) => r.name), DEFAULT_ENDINGS);
-
+  const { checkFor, retryFor } = useDomainChecks(batches.flat().map((r) => r.name), session?.checkEndings ?? DEFAULT_ENDINGS);
   useEffect(() => {
     if (leaving === null) return;
     const t = setTimeout(() => setLeaving(null), SLIDE_MS);
@@ -118,6 +118,8 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   // Which button is waiting for a batch: Load more, or the side of a question screen's button that was pressed (the loading plan in docs/progress.md, sections 5 and 6).
   const [loadingSide, setLoadingSide] = useState<"load" | "continue" | "more" | null>(null);
   const [loadError, setLoadError] = useState(false);
+  // Set when the batch on screen needed names that do not match the asked domain endings to be filled up to three (the visitor is asked to switch).
+  const [fillNote, setFillNote] = useState<"any" | "all" | null>(null);
   // The question the "Tell us" button opened (its id), and a short note when no question is left to ask.
   const [tellQuestion, setTellQuestion] = useState<number | null>(null);
   const [tellAsked, setTellAsked] = useState<1 | 2>(1);
@@ -167,7 +169,8 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
       const order = Array.from({ length: BATCH_SIZE }, (_, i) => i).sort(() => Math.random() - 0.5);
       setPop({ order });
       setLeaving({ batch: view, dir: "left" });
-      addBatch(next, source);
+      addBatch(next.names, source, next.analysis);
+      setFillNote(next.note ? (next.analysis?.endingMatch ?? latest?.filters?.endingMatch ?? session?.endingMatch ?? "any") : null);
     } catch {
       setLoadError(true);
     } finally {
@@ -316,6 +319,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
               reasons={card.reasons}
               cardState={card.cardState}
               domainChips={card.domainChips}
+              domainWord={card.domainWord}
               onRetryDomainCheck={() => retryFor(record.name)}
               selected={picked(record)}
               onToggleSelect={() => toggle(record)}
@@ -337,22 +341,20 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
             align="center"
             value={session.filters}
             onChange={applyFilters}
+            onApplyEndings={setCheckEndings}
+            regional={session.country === undefined ? undefined : { available: Boolean(regionalLanguageOf(session.country)), language: regionalLanguageOf(session.country)?.replace(/ \(.*$/, "") }}
+            extraBusinessTypes={session.businessTypeExtras}
             busy={loadingSide !== null}
           />
         </div>
         <div aria-hidden="true" className="hidden xl:block" />
       </header>
 
-      {/* Carousel status dots: one per batch shown so far, none on the first batch (FR-SESS-6). Centred under the filter row. From 1280px wide they float (so nothing below moves); on narrower windows they take a row of their own. */}
+      {/* Carousel status dots: one per batch shown so far, none on the first batch (FR-SESS-6). Centred in the gap under the note box at the bottom of the window (the box floats `FIELD_BOTTOM` above the bottom edge); out of the flow, so nothing moves. */}
       {loaded > 1 && (
-        <>
-          <div className="pointer-events-none absolute left-1/2 top-[112px] z-0 hidden -translate-x-1/2 xl:block">
-            <BatchDots current={view} total={loaded} />
-          </div>
-          <div className="mt-4 flex justify-center xl:hidden">
-            <BatchDots current={view} total={loaded} />
-          </div>
-        </>
+        <div className="pointer-events-none fixed bottom-5 left-1/2 z-30 -translate-x-1/2">
+          <BatchDots current={view} total={loaded} />
+        </div>
       )}
 
       {/* The cards sit in the middle of the space between the top bar and the floating button and note box (the 220px at the bottom is kept clear for them). */}
@@ -391,6 +393,13 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
               <StatusLine>No more questions to ask</StatusLine>
             ) : loadError ? (
               <StatusLine tone="error">Something went wrong, try again</StatusLine>
+            ) : fillNote ? (
+              // The domain rule had to be relaxed for this batch: say what to switch (a note, not an error).
+              <StatusLine tone="warning" className="max-w-[min(90vw,520px)]">
+                {fillNote === "all"
+                  ? "Not enough names are free in all of those endings. Switch to Any or pick fewer endings for better availability."
+                  : "Few names are free in these endings. Try other endings for better availability."}
+              </StatusLine>
             ) : (
               null
             )}

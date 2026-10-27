@@ -39,15 +39,23 @@ export type Session = {
   sinceAnchor?: number;
   /** How many ranked question gates have been asked (three at most). Missing: batches / 3. */
   gatesAsked?: number;
+  /** The endings whose domains were last checked with the Extension menu's Check button, for every name in the session. Missing: the three default endings. */
+  checkEndings?: string[];
+  /** The ISO country Gemini read from the description (one of the ten of the Business region filter), or "" when none. */
+  country?: string;
+  /** Business type labels Gemini wrote that are not in the filter's own list; the dialog lists them for this session. */
+  businessTypeExtras?: string[];
+  /** How the checked endings are read, set with them by the Check button: "any" or "all" (missing: "any"). */
+  endingMatch?: "any" | "all";
   pendingGate: Gate | null;
 };
 
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 3; // 3: names carry a colour (one of seven, picked by the code); 2 added domain words and scores
 export const STORAGE_KEY = "namegame-session";
 
 // MADE-UP inferred filters for a session started from a description: the real ones come from the analysis of the
 // description (FR-ANA), which is not built. They are the filters the suggestions screen was designed with.
-const SAMPLE_INFERRED_FILTERS: FilterState = {
+export const SAMPLE_INFERRED_FILTERS: FilterState = {
   regions: ["India"],
   businessTypes: ["Bakery"],
   styles: ["Evocative", "Compound"],
@@ -66,7 +74,8 @@ export function newSession(flow: Session["flow"], description: string | null): S
     batches: [],
     view: 0,
     shortlist: [],
-    filters: flow === "generate" ? SAMPLE_INFERRED_FILTERS : EMPTY_FILTERS,
+    // With the real providers the chips are filled from Gemini's reading of the description after batch 1; until then there are none.
+    filters: flow === "generate" && process.env.NEXT_PUBLIC_PROVIDERS !== "live" ? SAMPLE_INFERRED_FILTERS : EMPTY_FILTERS,
     notes: [],
     answers: {},
     lastCategory: null,

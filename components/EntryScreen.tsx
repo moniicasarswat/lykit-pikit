@@ -119,7 +119,8 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
     try {
       start("generate", description);
       // Batch 1 is made here, on this screen, so /suggestions opens already filled. One automatic retry, then the message (FR-GEN-14).
-      addBatch(await withRetry(() => mockNameProvider.nextBatch({ batchNumber: 1, description })));
+      const first = await withRetry(() => mockNameProvider.nextBatch({ batchNumber: 1, description }));
+      addBatch(first.names, "more", first.analysis); // the analysis of the description becomes the filter and Extension chips
       // The route change runs in a transition, so the button keeps its loading look until the names page has opened.
       startTransition(() => router.push("/suggestions"));
     } catch {

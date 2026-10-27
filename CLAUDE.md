@@ -82,11 +82,32 @@ NameGame/
 └── package.json, tsconfig.json, tailwind.config.ts, next.config.mjs, postcss.config.js
 ```
 
+## Commands
+
+```
+npm run dev      # dev server on port 3000 (launch.json config: namegame-dev)
+npm run build    # production build; also the only type check (tsc is not a script)
+npx tsc --noEmit # type check alone
+```
+
+There is no test runner and no ESLint config. `npm run lint` (`next lint`) does not work on Next 16, so don't rely on it. Verify UI changes in the running dev server.
+
+## Architecture (the parts that span files)
+
+- **Two modes, one switch.** With `NEXT_PUBLIC_PROVIDERS=live` (in `.env.local`) the screens talk to our own routes: `app/api/generate` (Gemini: names, analysis, looks, domain words), `app/api/score` (Gemini ratings for typed-in names) and `app/api/domains` (registry RDAP lookups). Without it they use the made-up data in `lib/mock/`. The screens import `mockNameProvider` / `mockDomainProvider` from `lib/providers/mock.ts` either way (the names are kept so no screen changes). Server code is in `lib/server/` (prompt, rules, domain matching, request cap and cache in `.gemini-usage.json` and `.gemini-cache/`). The key stays server-side in `.env.local`.
+- **One session, kept in the tab.** `lib/session/SessionProvider.tsx` holds the whole flow state (description, batches, shortlist, notes, filters, answers) in React context and mirrors it to `sessionStorage` under `namegame-session` (versioned by `SESSION_VERSION` in `lib/session/session.ts`). Change the `Session` shape → bump the version. Screens other than `/` are wrapped in `SessionGuard`, which sends a visitor with no session back to `/`.
+- **Records vs cards.** Screens never render a `NameRecord` directly: `lib/adapters.ts` turns a record into a suggestion card (`NameCard`) or a Compare card (`CompareCard`). Shared types and limits (e.g. `SHORTLIST_MAX`) are in `lib/types.ts`.
+- **Domain checks** (checking / ready / failed per name and ending) are shared by all screens through `lib/domainChecks.ts`.
+- **Question gates.** `lib/questions.tsx` lists every question screen once (categories A, B, C), the gate slots between batches, and the turn-by-category choice of the next question. Each question component is built as an overlay (`QuestionFrame`) and the same component is reused on the `/questions` review page.
+- Import alias `@/*` maps to the repo root.
+- Screens use design values from the name card (docs/decisions.md section 10), and question screens keep a separate design language from the main screens. Check "Open issues" in docs/progress.md before restyling.
+
 ## Working notes
 
 - Stack: Next.js 16, React 18, TypeScript, Tailwind CSS 3.
-- Run locally with `npm run dev` (port 3000).
-- The project is not a git repository yet.
+- The project is a git repository (branch `main`). `.gemini-cache/` and `.gemini-usage.json` are untracked local files.
+- `.env.local` is git-ignored; never print its values.
+- The folder tree above predates several components (EntryScreen, SuggestionsScreen, SuggestionBox, FiltersBar, ShortlistDrawer, ShortlistFloat, CtaButton, SplitCtaButton, VoiceMeter, MicButton, nameLooks.ts, and others) and `lib/descriptionCheck.ts`. List `components/` and `lib/` rather than trusting the tree.
 - The PDFs in `docs/` are snapshots and do not regenerate when a `.md` changes. Treat the `.md` files as current.
 - `docs/04-build-phases.md` is a proposed plan that has not been approved.
 - The skill `namegame-generation-rules` holds the naming styles, the question set and the domain chip rules.

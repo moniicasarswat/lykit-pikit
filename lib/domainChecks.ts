@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { MOCK_TIMING } from "@/lib/mock/timing";
 import { mockDomainProvider } from "@/lib/providers/mock";
-import { nameId, type DomainResult } from "@/lib/types";
+import { nameId, type DomainResult, type NameRecord } from "@/lib/types";
 
 /**
  * Domain checks as the screens see them (docs/03-PRD-humanized.md FR-CARD-3, FR-CARD-4, FR-DOM-5): a name starts as
@@ -25,6 +25,15 @@ const listeners = new Set<() => void>();
 let version = 0;
 
 const keyOf = (name: string, ending: string) => nameId(name) + "|" + ending;
+
+/**
+ * The word a name's domain is built from when it is a prefix or suffix version of the name ("letshyphen" for "Hyphen"). SessionProvider registers a batch
+ * when it is added (and the tab's names when the session is restored); the checks, keyed by the name as before, then ask the registries about that word.
+ */
+const domainWords = new Map<string, string>();
+export function registerDomainWords(records: readonly NameRecord[]) {
+  for (const r of records) if (r.domainWord) domainWords.set(nameId(r.name), r.domainWord);
+}
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => {
@@ -41,7 +50,7 @@ async function run(name: string, endings: string[]) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const results = await Promise.race([
-      mockDomainProvider.check(name, endings),
+      mockDomainProvider.check(domainWords.get(nameId(name)) ?? name, endings),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("The domain check took too long.")), MOCK_TIMING.domainTimeoutMs);
       }),

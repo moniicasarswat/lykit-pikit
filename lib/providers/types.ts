@@ -1,5 +1,5 @@
 import type { FilterState } from "@/components/FiltersBar";
-import type { DomainResult, NameRecord } from "@/lib/types";
+import type { Batch, DomainResult } from "@/lib/types";
 
 /**
  * The two providers the app talks to (docs/04-build-phases.md, Phase 0). Each has a stub in lib/providers/mock.ts;
@@ -20,8 +20,8 @@ export type NextBatchInput = {
 };
 
 export interface NameProvider {
-  /** The next batch of names for a session. `batchNumber` is 1 to 15. */
-  nextBatch(input: NextBatchInput): Promise<NameRecord[]>;
+  /** The next batch of names for a session (batch 1 also carries the analysis of the description). `batchNumber` is 1 to 15. */
+  nextBatch(input: NextBatchInput): Promise<Batch>;
 }
 
 export interface DomainProvider {
