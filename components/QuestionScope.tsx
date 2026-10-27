@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question A1 (was screen 2) of the question gate (PRD Appendix A, "Where will your business play?"), in the version the
+ * Question B1 (was screen 2) of the question gate (PRD Appendix A, "Where will your business play?"), in the version the
  * product owner picked: direction F "Chat quick replies" from the Figma section "question2" (frames 177:292, 177:316
  * and 177:346).
  *

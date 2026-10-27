@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question A2 (was screen 3) of the question gate (PRD Appendix A, "Who is your primary audience?", pick one or more), in the
+ * Question B2 (was screen 3) of the question gate (PRD Appendix A, "Who is your primary audience?", pick one or more), in the
  * version the product owner picked: direction K3 "Polaroids on a line" from the Figma section "question3 cards"
  * (media timeline: vinyl, cassette, CD, phone along an Older to Younger string, B2B on a string of its own).
  *

@@ -12,7 +12,7 @@ import { QUESTIONS, questionById } from "@/lib/questions";
 export function QuestionsReview() {
   const [q, setQ] = useState(11);
   // "Ask more questions please!" asks the next question in the list straight away (it starts from its first state). After the last
-  // one (C5) there is none left, so nothing happens.
+  // one (C3) there is none left, so nothing happens.
   const more = () =>
     setQ((cur) => {
       const i = QUESTIONS.findIndex((x) => x.id === cur);

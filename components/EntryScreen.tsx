@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { MicButton } from "@/components/MicButton";
 import { StatusLine } from "@/components/StatusLine";
+import { ProviderError } from "@/lib/providers/failure";
 import { mockNameProvider } from "@/lib/providers/mock";
 import { withRetry } from "@/lib/providers/retry";
 import { looksUnrelated, UNRELATED_MESSAGE } from "@/lib/descriptionCheck";
@@ -123,8 +124,10 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
       addBatch(first.names, "more", first.analysis); // the analysis of the description becomes the filter and Extension chips
       // The route change runs in a transition, so the button keeps its loading look until the names page has opened.
       startTransition(() => router.push("/suggestions"));
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      // The AI read the description as not about anything that needs a name (FR-ANA-1, FR-DESC-9): the same gentle message, no batch.
+      if (error instanceof ProviderError && error.kind === "off-topic") setUnrelated(true);
+      else setFailed(true);
       setWorking(null);
       busy.current = false;
     }

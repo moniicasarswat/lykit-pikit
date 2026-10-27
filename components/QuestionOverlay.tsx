@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question B1 (was screen 1) of the question gate (PRD Appendix A, "Where does your brand sit?"), in the version the product
+ * Question C1 (was screen 1) of the question gate (PRD Appendix A, "Where does your brand sit?"), in the version the product
  * owner picked: direction F "Versus cards (tap a side)" from the Figma page "Question directions", with line icons.
  *
  * Tap rules: tap a side once for "leaning", tap it again for "very", tap it a third time to clear it. Tap VS for

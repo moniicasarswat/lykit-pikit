@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question B2 (was screen 4) of the question gate (PRD Appendix A, "If your brand were a person walking into a party, how
+ * Question C2 (was screen 4) of the question gate (PRD Appendix A, "If your brand were a person walking into a party, how
  * would they act?", pick one), in the version the product owner picked: direction J "Party room" from the Figma
  * section "question4" (frames 227:122, 227:163, 227:208).
  *

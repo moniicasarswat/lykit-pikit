@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question C2 (was screen 7) of the question gate (PRD Appendix A, "Compared to your biggest competitors, how do you want your
+ * Question A3 (was screen 7) of the question gate (PRD Appendix A, "Compared to your biggest competitors, how do you want your
  * name to sound?", one bipolar slider from 1 to 5, starting at 3), in the version the product owner picked: direction
  * V8 "Knob + two frequencies" from the Figma section "question7" (frames 304:126, 309:89 and 309:128). A small knob
  * sets the value; above it a box shows two lines on one baseline and one scale, the competitors' steady wave and the

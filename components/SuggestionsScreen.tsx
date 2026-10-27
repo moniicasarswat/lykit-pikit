@@ -9,6 +9,7 @@ import { LoadMoreCta } from "@/components/LoadMoreCta";
 import { NameCard, type NameCardArrangement } from "@/components/NameCard";
 import { brandFor } from "@/components/nameLooks";
 import { QuestionLimitContext, QuestionLoadingContext } from "@/components/QuestionCta";
+import { QuestionCloseContext } from "@/components/QuestionFrame";
 import { ShortlistFloat } from "@/components/ShortlistFloat";
 import { StatusLine } from "@/components/StatusLine";
 import { COLLAPSED_HEIGHT, SuggestionBox } from "@/components/SuggestionBox";
@@ -147,9 +148,10 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   // Asks the provider for the next batch and slides it in (FR-SESS-6). The button that was pressed shows loading until the batch
   // is here, and the cards on screen stay as they are. One automatic retry, then a message; the batch number does not advance (FR-GEN-14, FR-SESS-5).
   // An open question screen closes when the batch arrives, or when it could not be made (the answer is kept either way).
-  const showNextBatch = async (side: "load" | "continue" | "more", source: BatchSource = "more", latest?: { notes?: string[]; filters?: FilterState }) => {
+  const showNextBatch = async (side: "load" | "continue" | "more", source: BatchSource = "more", latest?: { notes?: string[]; filters?: FilterState; answers?: Record<number, unknown> }) => {
     if (leaving !== null || busy.current || loaded >= SESSION_BATCHES) {
       if (session?.pendingGate) setPendingGate(null);
+      setTellQuestion(null);
       return;
     }
     busy.current = true;
@@ -162,7 +164,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
         description,
         notes: latest?.notes ?? session?.notes,
         filters: latest?.filters ?? session?.filters,
-        answers: session?.answers,
+        answers: latest?.answers ?? session?.answers,
       };
       const next = await withRetry(() => mockNameProvider.nextBatch(input));
       // A random order for the cards to pop in (a shuffle of 0, 1, 2).
@@ -175,6 +177,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
       setLoadError(true);
     } finally {
       if (session?.pendingGate) setPendingGate(null);
+      setTellQuestion(null); // a question opened with "Tell us" closes when its batch is here (or could not be made)
       busy.current = false;
       setLoadingSide(null);
     }
@@ -255,14 +258,22 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   const gateQuestion = pending ? questionById(pending.questionId) : undefined;
 
   // "Tell us more about your business": opens the next question in the turns (A, B, C) as an overlay, the same screens as the gate.
-  // Unlike the gate it is not in the way of anything: Continue stores the answer and closes it, and no batch is made.
+  // Unlike the gate it is not in the way of anything, but its last answer makes a new batch, like an applied filter: the answers so far are used,
+  // the batch is the starting point (it does not count), and the next gate question comes 3 batches after it. "Ask more" opens the next question first;
+  // the cross closes the overlay with no batch.
   const askQuestion = (answer: unknown, id: number, more: boolean) => {
     const category = questionById(id)?.category;
+    const answers = { ...session.answers, [id]: answer };
     setAnswer(id, answer, category);
     setTellCount((n) => n + 1);
-    const next = more && tellAsked < 2 ? pickNextQuestion({ answers: { ...session.answers, [id]: answer }, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null }) : null;
-    if (next) setTellAsked(2);
-    setTellQuestion(next ? next.id : null);
+    const next = more && tellAsked < 2 ? pickNextQuestion({ answers, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null }) : null;
+    if (next) {
+      setTellAsked(2);
+      setTellQuestion(next.id);
+      return;
+    }
+    // The question screen stays open, its button loading, until the batch is here (it closes then, see showNextBatch).
+    void showNextBatch(more ? "more" : "continue", "change", { answers });
   };
   const tellUs = () => {
     if (session.pendingGate || busy.current) return;
@@ -431,11 +442,14 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
           onContinue: (a) => answerGate(gateQuestion.id, a, false),
           onMore: (a) => answerGate(gateQuestion.id, a, true),
         })}
+        {/* A question the visitor opened with "Tell us" has a cross that closes it without an answer; a gate question has none. */}
+        <QuestionCloseContext.Provider value={() => setTellQuestion(null)}>
+          {tellQ?.render({
+            onContinue: (a) => askQuestion(a, tellQ.id, false),
+            onMore: (a) => askQuestion(a, tellQ.id, true),
+          })}
+        </QuestionCloseContext.Provider>
       </QuestionLoadingContext.Provider>
-      {tellQ?.render({
-        onContinue: (a) => askQuestion(a, tellQ.id, false),
-        onMore: (a) => askQuestion(a, tellQ.id, true),
-      })}
       </QuestionLimitContext.Provider>
 
       {limitMessage && (

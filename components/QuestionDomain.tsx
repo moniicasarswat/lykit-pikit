@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question C5 (was screen 11) of the question gate (PRD Appendix A, row C5, "Domain and logistics": "How important is an
+ * Question A2 (was screen 11) of the question gate (PRD Appendix A, row C5, "Domain and logistics": "How important is an
  * exact-match domain (.com)?", single select), in the version the product owner picked: direction A "Address bars" in
  * the Figma section "question11" (frames 346:2218, 346:2310 and 346:2404). Three cards 232 x 176px; each shows what the
  * web address would look like for its answer (one exact .com bar, two bars with a modifier, three bars with modern

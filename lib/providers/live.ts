@@ -54,8 +54,8 @@ export const liveNameProvider: NameProvider = {
     }
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { code?: string; message?: string; attempts?: number } | null;
-      const kind = body?.code === "daily-limit" ? "daily-limit" : body?.code === "app-cap" ? "cap" : "other";
-      setFailureKind(kind);
+      const kind = body?.code === "daily-limit" ? "daily-limit" : body?.code === "app-cap" ? "cap" : body?.code === "off-topic" ? "off-topic" : "other";
+      setFailureKind(kind === "off-topic" ? "other" : kind); // an off-topic description is not a failure: the entry screen shows its own message
       throw new ProviderError(kind, body?.message ?? "The name request failed.", (body?.attempts ?? 0) >= 2);
     }
     setFailureKind("other");

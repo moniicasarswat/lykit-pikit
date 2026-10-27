@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
  * Why the last provider call failed, so one failure can be worded differently without the screens knowing. The screens show a fixed
  * "Something went wrong, try again" through StatusLine; when the free Gemini key's daily limit is the cause, StatusLine says so instead.
  */
-export type FailureKind = "daily-limit" | "cap" | "other";
+export type FailureKind = "daily-limit" | "cap" | "other" | "off-topic";
 
 export const GENERIC_FAILURE = "Something went wrong, try again";
 export const DAILY_LIMIT_MESSAGE = "Today's free name-making limit is used up. It resets tomorrow, so please try again then.";

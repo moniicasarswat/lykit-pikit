@@ -21,9 +21,10 @@ import { QuestionSound } from "@/components/QuestionSound";
  * screens that have a sample state in Figma start from it.
  *
  * The questions are in three categories by the information they extract, and each is numbered inside its category:
- * A about the business and its market (A1 to A3), B about the brand's personality and feeling (B1 to B3), C about the
- * name itself (C1 to C5). `id` is the number the questions had before the categories (and the key of the stored
- * answers, so it never changes); `label` is the number the product owner sees.
+ * A about the name itself (A1 to A5), B about the business and its market (B1 to B3), C about the brand's personality
+ * and feeling (C1 to C3). (Rotated on 2026-10-27: the name questions were C, the business questions A, the brand
+ * questions B; the turns still go A, B, C, so the name questions now come first.) `id` is the number the questions had
+ * before the categories (and the key of the stored answers, so it never changes); `label` is the number the product owner sees.
  */
 
 export type QuestionCategory = "A" | "B" | "C";
@@ -56,23 +57,23 @@ const entry = (id: number, category: QuestionCategory, rank: number, word: strin
   render,
 });
 
-// In the order of the categories: A1 to A3, B1 to B3, C1 to C5. Inside a category the order is the priority.
+// In the order of the categories: A1 to A5, B1 to B3, C1 to C3. Inside a category the order is the priority.
 export const QUESTIONS: QuestionEntry[] = [
-  entry(2, "A", 1, "Scope", "Where will your business play?", (h) => <QuestionScope key="q2" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(3, "A", 2, "Audience", "Who is your primary audience?", (h) => (
+  entry(6, "A", 1, "Naming", "Which naming styles?", (h) => <QuestionNaming key="q6" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(11, "A", 2, "Domain", "Exact-match domain", (h) => <QuestionDomain key="q11" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(7, "A", 3, "Rivals", "Compared to competitors", (h) => <QuestionCompetitor key="q7" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(8, "A", 4, "Cocktail", "Cocktail party test", (h) => <QuestionCocktail key="q8" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(10, "A", 5, "Sound", "Sound and naming rules", (h) => <QuestionSound key="q10" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(2, "B", 1, "Scope", "Where will your business play?", (h) => <QuestionScope key="q2" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(3, "B", 2, "Audience", "Who is your primary audience?", (h) => (
     <QuestionAudience key="q3" initialPicked={h.review ? FIGMA_SAMPLE_AUDIENCE : undefined} onContinue={h.onContinue} onMore={h.onMore} />
   )),
-  entry(5, "A", 3, "Future", "Your business in 5 years", (h) => <QuestionFuture key="q5" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(1, "B", 1, "Brand", "Where does your brand sit?", (h) => (
+  entry(5, "B", 3, "Future", "Your business in 5 years", (h) => <QuestionFuture key="q5" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(1, "C", 1, "Brand", "Where does your brand sit?", (h) => (
     <QuestionOverlay key="q1" initialAnswers={h.review ? FIGMA_SAMPLE_ANSWERS : undefined} onContinue={h.onContinue} onMore={h.onMore} />
   )),
-  entry(4, "B", 2, "Party", "A person at a party", (h) => <QuestionParty key="q4" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(9, "B", 3, "Feelings", "Emotional aftertaste", (h) => <QuestionFeelings key="q9" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(6, "C", 1, "Naming", "Which naming styles?", (h) => <QuestionNaming key="q6" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(7, "C", 2, "Rivals", "Compared to competitors", (h) => <QuestionCompetitor key="q7" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(8, "C", 3, "Cocktail", "Cocktail party test", (h) => <QuestionCocktail key="q8" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(10, "C", 4, "Sound", "Sound and naming rules", (h) => <QuestionSound key="q10" onContinue={h.onContinue} onMore={h.onMore} />),
-  entry(11, "C", 5, "Domain", "Exact-match domain", (h) => <QuestionDomain key="q11" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(4, "C", 2, "Party", "A person at a party", (h) => <QuestionParty key="q4" onContinue={h.onContinue} onMore={h.onMore} />),
+  entry(9, "C", 3, "Feelings", "Emotional aftertaste", (h) => <QuestionFeelings key="q9" onContinue={h.onContinue} onMore={h.onMore} />),
 ];
 
 export const questionById = (id: number) => QUESTIONS.find((q) => q.id === id);
@@ -87,8 +88,8 @@ export type QuestionState = {
 
 /**
  * The questions already answered by something other than the gate (the "shifted" ones): a filter changed away from its
- * default answers its question (the business region filter answers A1, naming style chips C1, the name length filter C4, the
- * extension filter C5; docs/01-user-flow.md section 7 and the skill namegame-generation-rules). A shifted question is
+ * default answers its question (the business region filter answers B1, naming style chips A1, the name length filter A5, the
+ * extension filter A2; docs/01-user-flow.md section 7 and the skill namegame-generation-rules). A shifted question is
  * asked only when no other question is left. The description and the suggestion notes can shift questions too, but their
  * analysis is not built, so only the filters do for now. Returns the ids of the shifted questions.
  */

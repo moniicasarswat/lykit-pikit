@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question B3 (was screen 9) of the question gate (PRD Appendix A, "Emotional aftertaste": "Pick the icons that represent the
+ * Question C3 (was screen 9) of the question gate (PRD Appendix A, "Emotional aftertaste": "Pick the icons that represent the
  * feeling your name should evoke", emoji matrix, select up to 3, at least 1), in the version the product owner picked:
  * direction A "Icon tiles" from the Figma section "question9" (frames 326:90, 326:203 and 326:324, with their edits to
  * the tile size and the check badge). Seven 150 x 140px tiles in a 4 + 3 grid. A picked tile takes its tint and a

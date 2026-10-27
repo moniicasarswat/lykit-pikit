@@ -5,7 +5,7 @@ import { QuestionCta } from "@/components/QuestionCta";
 import { QuestionFrame } from "@/components/QuestionFrame";
 
 /**
- * Question C3 (was screen 8) of the question gate (PRD Appendix A, "Cocktail party test": "If someone mentions your brand in a
+ * Question A4 (was screen 8) of the question gate (PRD Appendix A, "Cocktail party test": "If someone mentions your brand in a
  * loud, crowded room, what is the most important outcome?", pick one), in the version the product owner picked:
  * direction G "Single icon" from the Figma section "question8" (frame 324:89, edited by the product owner from the Bubble cards D). The four
  * outcomes are speech bubbles, each with one abstract mark, whose tails point at a person in a faint crowd. Picking one
