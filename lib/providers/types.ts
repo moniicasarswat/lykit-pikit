@@ -17,6 +17,8 @@ export type NextBatchInput = {
   notes?: string[];
   filters?: FilterState;
   answers?: Record<number, unknown>;
+  /** A suggestion was just added: the real provider also reads it for the filters it states. */
+  readSuggestion?: boolean;
 };
 
 export interface NameProvider {

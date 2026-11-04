@@ -24,6 +24,8 @@ export type GenerateInput = {
   endingMatch: "any" | "all";
   /** The answered question screens, one line each, already rendered as text. */
   answers: string[];
+  /** A suggestion was just added: its text is also read for filters (country, styles, length, endings) it clearly states. */
+  readSuggestion?: boolean;
 };
 
 const regionalTable = COUNTRIES.filter((c) => c.regional)
@@ -49,7 +51,11 @@ export function buildPrompt(input: GenerateInput): string {
   const parts = [
     `Batch number: ${input.batchNumber}.`,
     `Return ${input.poolSize} candidate names.`,
-    input.batchNumber === 1 ? "Fill analysis. Use at least three different styles." : "Do not fill analysis. Mix the styles, with no more than one Twisted name.",
+    input.batchNumber === 1
+      ? "Fill analysis. Use at least three different styles."
+      : input.readSuggestion
+        ? 'Fill analysis from visitor_suggestions only, newest suggestion last: leave every field empty (country "", scope unknown, businessType "", styles [], length null, endings []) unless a suggestion clearly states it, and never use the default endings. Mix the styles, with no more than one Twisted name.'
+        : "Do not fill analysis. Mix the styles, with no more than one Twisted name.",
     input.country ? `The business operates in: ${input.country}.` : "",
     input.styles.length ? `Use only these styles: ${input.styles.join(", ")}.` : "",
     input.length ? `Each name must be between ${input.length[0]} and ${input.length[1]} characters.` : "",

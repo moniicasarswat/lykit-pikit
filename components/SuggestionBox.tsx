@@ -139,10 +139,6 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
       className="pointer-events-none fixed bottom-11 left-1/2 z-20 h-[112px] w-[calc(100%-2rem)] max-w-[702px] -translate-x-1/2"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
-      }}
     >
       {/* The shadow is a filter on the wrapper so it follows the notch. */}
       <div className="pointer-events-auto absolute inset-x-0 bottom-0" style={{ filter: "drop-shadow(0 1px 4px rgba(20,26,10,0.035))" }}>
@@ -160,6 +156,9 @@ export function SuggestionBox({ onSubmit, busy = false }: SuggestionBoxProps) {
             ref={textareaRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            // Only the text field counts as "tapped": the mic button keeps focus after it is tapped, and that must not hold the box open.
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             // Enter adds the suggestion (Shift + Enter would start a new line); not while an input method is composing text.
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

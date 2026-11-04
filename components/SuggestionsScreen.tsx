@@ -18,6 +18,7 @@ import { toNameCard } from "@/lib/adapters";
 import { useDomainChecks } from "@/lib/domainChecks";
 import { mockNameProvider } from "@/lib/providers/mock";
 import { withRetry } from "@/lib/providers/retry";
+import { filtersFromAnswer } from "@/lib/answerFilters";
 import { pickNextQuestion, questionById } from "@/lib/questions";
 import { gateDue, gatesAskedOf, recordsOf, type BatchSource } from "@/lib/session/session";
 import { useSession } from "@/lib/session/SessionProvider";
@@ -52,7 +53,7 @@ function ArrowButton({ side, disabled, onClick }: { side: "left" | "right"; disa
       disabled={disabled}
       aria-label={side === "left" ? "Previous names" : "Next names"}
       className={
-        "fixed top-[47%] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[var(--namegame-accent-dark)] shadow-[0_14px_22px_-10px_rgba(20,26,10,0.35)] outline-none transition-[opacity,transform] duration-300 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--namegame-accent)] disabled:cursor-default disabled:opacity-30 disabled:hover:translate-y-0 " +
+        "fixed top-[47%] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[var(--namegame-accent-dark)] shadow-[0_14px_22px_-10px_rgba(20,26,10,0.35)] outline-none transition-[opacity,transform] duration-300 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--namegame-accent)] disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0 " +
         (side === "left" ? "left-3 sm:left-5" : "right-3 sm:right-5")
       }
     >
@@ -165,6 +166,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
         notes: latest?.notes ?? session?.notes,
         filters: latest?.filters ?? session?.filters,
         answers: latest?.answers ?? session?.answers,
+        readSuggestion: latest?.notes !== undefined,
       };
       const next = await withRetry(() => mockNameProvider.nextBatch(input));
       // A random order for the cards to pop in (a shuffle of 0, 1, 2).
@@ -198,12 +200,27 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
 
   // The gate's two buttons. Both store the answer (and the category it was in, so the turn moves on: A, B, C). Continue closes the
   // gate and shows the batch; "Ask more questions please" asks the next question in the same turns, or closes the gate when none is left.
+  const sameEndings = (a: FilterState, b: FilterState) =>
+    a.endings.length === b.endings.length && a.endings.every((e) => b.endings.includes(e)) && (a.endingMatch ?? "any") === (b.endingMatch ?? "any");
+
+  // An answer also updates the filter it speaks for (lib/answerFilters.ts): the region, the style chips, the length or the Extension endings.
+  // Returns the filters to use from here on (the same object when nothing changed). It sets the filters directly, so no batch is asked for here.
+  const applyAnswerFilters = (questionId: number, answer: unknown): FilterState | undefined => {
+    if (!session) return undefined;
+    const next = filtersFromAnswer(questionId, answer, session.filters);
+    if (next === session.filters) return session.filters;
+    setFilters(next);
+    if (!sameEndings(next, session.filters)) setCheckEndings(next.endings, next.endingMatch ?? "any");
+    return next;
+  };
+
   const answerGate = (questionId: number, answer: unknown, more: boolean) => {
     const category = questionById(questionId)?.category;
     setAnswer(questionId, answer, category);
+    const filters = applyAnswerFilters(questionId, answer);
     const next =
       more && session
-        ? pickNextQuestion({ answers: { ...session.answers, [questionId]: answer }, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null })
+        ? pickNextQuestion({ answers: { ...session.answers, [questionId]: answer }, filters: filters ?? session.filters, lastCategory: category ?? session.lastCategory ?? null })
         : null;
     // At most two questions at a time: the second one has no "Ask more", so a third is never asked here.
     const askedNow = session?.pendingGate?.asked ?? 1;
@@ -212,7 +229,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
       return;
     }
     // Continue (or "More" with nothing left to ask): the question screen stays open, its button loading, until the batch is here.
-    void showNextBatch(more ? "more" : "continue", "gate");
+    void showNextBatch(more ? "more" : "continue", "gate", { filters, answers: { ...session?.answers, [questionId]: answer } });
   };
 
   // A filter applied (the Filters dialog's Apply, or an Extension change) or a suggestion added makes a new batch, and the next question
@@ -265,15 +282,16 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
     const category = questionById(id)?.category;
     const answers = { ...session.answers, [id]: answer };
     setAnswer(id, answer, category);
+    const filters = applyAnswerFilters(id, answer);
     setTellCount((n) => n + 1);
-    const next = more && tellAsked < 2 ? pickNextQuestion({ answers, filters: session.filters, lastCategory: category ?? session.lastCategory ?? null }) : null;
+    const next = more && tellAsked < 2 ? pickNextQuestion({ answers, filters: filters ?? session.filters, lastCategory: category ?? session.lastCategory ?? null }) : null;
     if (next) {
       setTellAsked(2);
       setTellQuestion(next.id);
       return;
     }
     // The question screen stays open, its button loading, until the batch is here (it closes then, see showNextBatch).
-    void showNextBatch(more ? "more" : "continue", "change", { answers });
+    void showNextBatch(more ? "more" : "continue", "change", { answers, filters });
   };
   const tellUs = () => {
     if (session.pendingGate || busy.current) return;
@@ -342,7 +360,7 @@ export function SuggestionsScreen({ underlayId = true, onTellUs, onOwnName }: Su
   );
 
   const page = (
-    <div id={underlayId ? "question-underlay" : undefined} className="relative min-h-screen overflow-x-hidden px-4 pb-0 pt-10 font-[family-name:var(--font-inter)] sm:px-14">
+    <div id={underlayId ? "question-underlay" : undefined} className="relative min-h-screen overflow-x-hidden px-4 pb-0 pt-10 font-[family-name:var(--font-inter)] sm:px-12">
       {/* The filters sit in the top bar, between the wordmark and the empty right side (Figma node 90:93). From 1280px wide it is three columns (the middle one up to 821px, shrinking with the window); below that the filters drop under the wordmark. */}
       <header className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_minmax(0,821px)_1fr] xl:items-start xl:gap-6">
         <Wordmark className="justify-self-start" />

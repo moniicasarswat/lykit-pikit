@@ -164,7 +164,7 @@ export function EntryScreen({ onGenerate, onOwnName }: EntryScreenProps) {
   const notch = showMic && boxSize.w > 0 ? notchedBoxPath(boxSize.w, boxSize.h) : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col justify-between px-4 py-8 font-[family-name:var(--font-inter)] sm:px-12">
+    <div className="flex min-h-screen flex-col justify-between px-4 pb-8 pt-10 font-[family-name:var(--font-inter)] sm:px-12">
       <header>
         <span className="inline-block font-[family-name:var(--font-baloo)] text-[22px] font-medium leading-[30px] text-[var(--namegame-accent)]">
           Lyk it? Pik it!

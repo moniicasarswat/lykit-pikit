@@ -50,7 +50,7 @@ export function CompareAddCard({
     <section
       aria-label="Add a name"
       style={{ minHeight }}
-      className="flex flex-col items-center justify-center gap-4 self-stretch rounded-[22px] border-[1.5px] border-dashed border-[#BBC190] bg-[#F7F8F2] px-10 py-[22px]"
+      className="flex flex-col items-center justify-center gap-4 self-stretch rounded-2xl border-[1.5px] border-dashed border-[#BBC190] bg-[#F7F8F2] px-10 py-[22px]"
     >
       <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EEF1DA]">
         <svg width="20" height="20" viewBox="0 0 18 18" fill="none">

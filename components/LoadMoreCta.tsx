@@ -88,7 +88,7 @@ export function LoadMoreCta({ onTellUs, onLoadMore, loading = false, single = fa
           onFocus={() => setHover("tell")}
           onBlur={() => setHover(null)}
           className={
-            "flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-white pl-4 text-sm font-medium leading-5 outline-none transition-[width,padding,color,background-color] duration-300 ease-out active:bg-[rgba(143,154,52,0.28)] text-[var(--namegame-accent-dark)] " + (loading ? "opacity-50" : "")
+            "flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-white pl-4 text-sm font-medium leading-5 outline-none transition-[width,padding,color,background-color] duration-300 ease-out active:bg-[rgba(143,154,52,0.28)] " + (tell ? "text-[var(--namegame-accent-dark)] " : "text-[var(--namegame-accent)] ") + (loading ? "opacity-50" : "")
           }
           style={{ width: tell ? TELL_OPEN : TELL_SHORT, paddingRight: tell ? 16 : 8 }}
         >

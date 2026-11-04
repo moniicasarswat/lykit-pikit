@@ -26,7 +26,7 @@ const strings = (value: unknown, maxItems: number, maxLength: number): string[] 
 const STYLE_NAMES = ["Descriptive", "Compound", "Blend", "Evocative", "Coined", "Twisted", "Regional"];
 
 /** What Gemini read from the description, cleaned: a known country, valid styles, a sane length, at most three valid endings (the three most common if more). */
-function cleanAnalysis(raw: unknown): Analysis {
+function cleanAnalysis(raw: unknown, fromSuggestion = false): Analysis {
   const a = (raw ?? {}) as Record<string, unknown>;
   const code = typeof a.country === "string" ? a.country.trim().toUpperCase() : "";
   const country = COUNTRIES.some((c) => c.code === code) ? code : "";
@@ -42,8 +42,10 @@ function cleanAnalysis(raw: unknown): Analysis {
     businessType: typeof a.businessType === "string" ? a.businessType.trim().slice(0, 40) : "",
     styles: strings(a.styles, 7, 20).filter((s) => STYLE_NAMES.includes(s)),
     length: stated,
-    endings: endings.length ? endings : defaultEndings(country),
+    // A suggestion states endings or nothing: no default endings are made up for it.
+    endings: endings.length ? endings : fromSuggestion ? [] : defaultEndings(country),
     endingMatch: a.endingMatch === "all" ? "all" : "any",
+    ...(fromSuggestion ? { fromSuggestion: true } : {}),
   };
 }
 
@@ -82,6 +84,7 @@ export async function POST(request: Request) {
     endings: requestEndings,
     endingMatch: requestMatch,
     answers: strings(raw.answers, 12, 400),
+    readSuggestion: raw.readSuggestion === true && batchNumber > 1 && notes.length > 0,
   };
 
   const state = { attempts: 0 };
@@ -94,13 +97,16 @@ export async function POST(request: Request) {
       const answer = json as { offTopic?: boolean; analysis?: unknown; names?: Candidate[] };
       if (answer.offTopic) return fail(422, "off-topic", "That does not look like something that needs a name.");
 
-      const analysis = batchNumber === 1 ? cleanAnalysis(answer.analysis) : undefined;
+      const analysis = batchNumber === 1 ? cleanAnalysis(answer.analysis) : input.readSuggestion ? cleanAnalysis(answer.analysis, true) : undefined;
       const country = analysis?.country || requestCountry;
       // Regional names only for one of the six countries, and not for a global business.
       const allowRegional = Boolean(regionalLanguageOf(country)) && analysis?.scope !== "global";
-      const styles = requestStyles.length ? requestStyles : (analysis?.styles ?? []);
-      const endings = requestEndings.length ? requestEndings : (analysis?.endings ?? []);
-      const mode = requestEndings.length ? requestMatch : (analysis?.endingMatch ?? "any");
+      // What a new suggestion states wins for this batch (the visitor's latest input); otherwise the filters sent, then the analysis of batch 1.
+      const fromSuggestion = analysis?.fromSuggestion === true;
+      const styles = fromSuggestion && analysis.styles.length ? analysis.styles : requestStyles.length ? requestStyles : (analysis?.styles ?? []);
+      const suggestedEndings = fromSuggestion && analysis.endings.length > 0;
+      const endings = suggestedEndings ? analysis.endings : requestEndings.length ? requestEndings : (analysis?.endings ?? []);
+      const mode = suggestedEndings ? analysis.endingMatch : requestEndings.length ? requestMatch : (analysis?.endingMatch ?? "any");
 
       const good = filterCandidates(Array.isArray(answer.names) ? answer.names : [], { avoid, allowRegional });
       let three;

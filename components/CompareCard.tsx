@@ -45,7 +45,7 @@ export function CompareCard({
     <article
       aria-label={data.name}
       className={
-        "relative overflow-hidden rounded-[22px] bg-white transition-[transform,box-shadow,opacity] duration-300 ease-out motion-reduce:transition-none " +
+        "relative overflow-hidden rounded-2xl bg-white transition-[transform,box-shadow,opacity] duration-300 ease-out motion-reduce:transition-none " +
         (highlighted ? "-translate-y-1.5 shadow-[0_22px_32px_-12px_rgba(20,26,10,0.22)]" : "shadow-[0_10px_22px_-8px_rgba(20,26,10,0.1)]") +
         (dimmed ? " opacity-50" : "")
       }

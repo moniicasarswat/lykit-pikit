@@ -49,6 +49,8 @@ export type Analysis = {
   length: [number, number] | null;
   endings: string[];
   endingMatch: "any" | "all";
+  /** Read from a suggestion the visitor just added, not from the description: only the fields it states are set, the rest are empty. */
+  fromSuggestion?: boolean;
 };
 
 /** A batch as the screens receive it: the names, the analysis (batch 1 only) and a note when the domain rule had to be relaxed. */

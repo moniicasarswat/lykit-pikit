@@ -16,6 +16,9 @@ export type NameStyle =
 
 export type CardState = "checking" | "ready" | "failed";
 
+const NAME_SIZE = 28; // the name's size in the header, in px
+const NAME_MIN_SIZE = 13; // a long name shrinks to fit the header, but not below this
+
 /** How one business name is dressed on its card, chosen to suit the business and the kind of name. */
 export type NameBrand = {
   /** Light pastel tint of the text colour. */
@@ -209,6 +212,33 @@ export function NameCard({
     measure();
     void document.fonts?.ready.then(measure);
   }, [chipKey, cardState]);
+  // A long name shrinks to fit the header instead of ending in "...". An invisible copy of the name (the gauge) sits in the heading with the
+  // same font, so its width is the name's true width at the current size; a ResizeObserver on it runs the fit again whenever that width changes
+  // (the name's font arriving late, a change of name or style), so the fit never depends on timing. The size is scaled by (room / width) and
+  // kept one pixel inside the room, so a name that overflows by a fraction of a pixel is not given an ellipsis. Not below NAME_MIN_SIZE: a name
+  // that still does not fit then falls back to the ellipsis.
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const gaugeRef = useRef<HTMLSpanElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const el = nameRef.current;
+    const gauge = gaugeRef.current;
+    // The room for the name is the header's inner width (the heading itself is only as wide as its text, so it cannot say).
+    const header = el?.parentElement?.parentElement;
+    if (!el || !gauge || !header) return;
+    const fit = () => {
+      const pad = getComputedStyle(header);
+      const room = header.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 1;
+      const width = gauge.offsetWidth;
+      if (room <= 0 || width <= 0) return;
+      const current = parseFloat(el.style.fontSize) || NAME_SIZE;
+      const wanted = Math.min(NAME_SIZE, Math.max(NAME_MIN_SIZE, Math.floor(current * (room / width) * 10) / 10));
+      if (Math.abs(wanted - current) > 0.05) el.style.fontSize = `${wanted}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(gauge);
+    return () => observer.disconnect();
+  }, [name]);
   const noChips = cardState === "ready" && domainChips.length === 0;
   const connectorWidth = cardState === "ready" ? chipsWidth : CONNECTOR_MAX;
   const spec = ARRANGEMENTS[arrangement];
@@ -256,7 +286,8 @@ export function NameCard({
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center px-8 text-center">
           <div className="flex min-w-0 flex-col items-center">
             <h3
-              className="max-w-full truncate text-[28px] font-bold leading-[38px]"
+              ref={nameRef}
+              className="relative max-w-full truncate text-[28px] font-bold leading-[38px]"
               style={{
                 color: nameColor,
                 fontFamily: brand?.fontFamily,
@@ -266,6 +297,9 @@ export function NameCard({
               }}
             >
               {name}
+              <span ref={gaugeRef} aria-hidden="true" className="invisible absolute left-0 top-0 whitespace-nowrap">
+                {name}
+              </span>
             </h3>
             {/* The domain name under the name, without an ending (Inter Regular 14px). */}
             {domainLabel && (

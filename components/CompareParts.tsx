@@ -72,7 +72,7 @@ export type DomainStatus = "available" | "taken" | "checking" | "failed";
  */
 export function DomainRow({ domain, status, onRetry }: { domain: string; status: DomainStatus; onRetry?: () => void }) {
   if (status === "checking" || status === "failed") {
-    const pill = "rounded-lg border border-[#F0F1F3] bg-[#F0F1F3] px-[9px] py-0.5 text-[11px] font-medium leading-[13px] text-[#9AA0A6]";
+    const pill = "rounded-lg border border-[#F0F1F3] bg-[#F0F1F3] px-[9px] py-0.5 text-[12px] font-medium leading-[15px] text-[#9AA0A6]";
     return (
       <li className="flex items-center justify-between">
         <span className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export function DomainRow({ domain, status, onRetry }: { domain: string; status:
       <span className={"text-sm font-medium leading-[17px] " + (free ? "text-[#1B7A4B]" : "text-[#95987D]")}>{domain}</span>
       <span
         className={
-          "rounded-lg border px-[9px] py-0.5 text-[11px] font-medium leading-[13px] " +
+          "rounded-lg border px-[9px] py-0.5 text-[12px] font-medium leading-[15px] " +
           (free ? "border-[#9BD1B3] bg-[#E3F4EA] text-[#1B7A4B]" : "border-[#F0F1F3] bg-[#F0F1F3] text-[#9AA0A6]")
         }
       >

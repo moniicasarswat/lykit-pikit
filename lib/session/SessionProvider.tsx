@@ -34,6 +34,26 @@ function appliedAnalysis(s: Session, a: Analysis): Partial<Session> {
   };
 }
 
+/**
+ * What the AI read from a suggestion the visitor just added: only the filters it states change (region, styles, length, endings), the rest stay as they are.
+ * The most recent input wins, so a stated value replaces what the filter held.
+ */
+function appliedSuggestion(s: Session, a: Analysis): Partial<Session> {
+  const region = countryByCode(a.country)?.name;
+  const filters = {
+    ...s.filters,
+    ...(region ? { regions: [region] } : {}),
+    ...(a.styles.length ? { styles: a.styles } : {}),
+    ...(a.length ? { length: a.length } : {}),
+    ...(a.endings.length ? { endings: a.endings, endingMatch: a.endingMatch } : {}),
+  };
+  return {
+    filters,
+    ...(region ? { country: a.country } : {}),
+    ...(a.endings.length ? { checkEndings: a.endings, endingMatch: a.endingMatch } : {}),
+  };
+}
+
 type SessionApi = {
   /** False until the session has been read from the tab; screens wait for it so nothing flashes or redirects early. */
   ready: boolean;
@@ -136,7 +156,7 @@ export function SessionProvider({ children, initialSession, persist = true }: { 
         update((s) => ({
           ...s,
           // Batch 1: what Gemini read from the description becomes the chips (region, business type, styles, length) and the Extension endings.
-          ...(analysis ? appliedAnalysis(s, analysis) : {}),
+          ...(analysis ? (analysis.fromSuggestion ? appliedSuggestion(s, analysis) : appliedAnalysis(s, analysis)) : {}),
           names: { ...s.names, ...Object.fromEntries(batch.map((r) => [r.id, r])) },
           batches: [...s.batches, batch.map((r) => r.id)],
           view: s.batches.length + 1,

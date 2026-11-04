@@ -46,6 +46,7 @@ export const liveNameProvider: NameProvider = {
           endingMatch: filterEndings ? (tab?.endingMatch ?? "any") : undefined,
           country: tab?.country,
           answers: renderAnswers(input.answers),
+          readSuggestion: input.readSuggestion,
         }),
       });
     } catch {

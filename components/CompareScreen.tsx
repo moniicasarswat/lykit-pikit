@@ -113,12 +113,16 @@ export function CompareScreen() {
   if (!session) return null;
 
   return (
-    <div className="min-h-screen px-4 pb-16 pt-10 font-[family-name:var(--font-inter)] sm:px-14">
+    <div className="min-h-screen px-4 pb-16 pt-10 font-[family-name:var(--font-inter)] sm:px-12">
+      {/* The wordmark sits at the page margin and the Extension control in the middle of the same row, as on the suggestions page; the content below stays in its centred column. */}
+      <header className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[1fr_minmax(0,821px)_1fr] xl:items-start xl:gap-6">
+        <Wordmark className="justify-self-start" />
+        <div className="relative z-10 flex w-full justify-center">
+          <FiltersBar only="extension" align="center" value={filters} onChange={setFilters} />
+        </div>
+        <div aria-hidden="true" className="hidden xl:block" />
+      </header>
       <div className="mx-auto flex max-w-[1256px] flex-col gap-6">
-        <header>
-          <Wordmark />
-        </header>
-
         <h1 className="sr-only">Compare your shortlist</h1>
 
         {scoreState === "failed" && (
@@ -137,23 +141,18 @@ export function CompareScreen() {
           </StatusLine>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="relative z-10">
-            <FiltersBar only="extension" value={filters} onChange={setFilters} />
-          </div>
-          {names.length > 0 && (
-            <section aria-label="Standouts" className="flex flex-wrap justify-end gap-2">
-              {STANDOUTS.map((s) => (
-                <StandoutChip
-                  key={s.key}
-                  label={s.title}
-                  selected={selected === s.key}
-                  onToggle={() => setSelected((cur) => (cur === s.key ? null : s.key))}
-                />
-              ))}
-            </section>
-          )}
-        </div>
+        {names.length > 0 && (
+          <section aria-label="Standouts" className="flex flex-wrap justify-end gap-2">
+            {STANDOUTS.map((s) => (
+              <StandoutChip
+                key={s.key}
+                label={s.title}
+                selected={selected === s.key}
+                onToggle={() => setSelected((cur) => (cur === s.key ? null : s.key))}
+              />
+            ))}
+          </section>
+        )}
 
         <section ref={gridRef} aria-label="Names" className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
           {names.map((n) => (
