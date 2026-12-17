@@ -11,7 +11,7 @@ export const MOCK_TIMING = {
   domainMinMs: 800,
   domainMaxMs: 2400,
   /** A card check that runs longer than this counts as failed (FR-CARD-4). */
-  domainTimeoutMs: 8000,
+  domainTimeoutMs: 15000,
 };
 
 /**

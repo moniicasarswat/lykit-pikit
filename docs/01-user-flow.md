@@ -257,7 +257,7 @@ The shared 10-name limit and the overflow rule (section 8) apply to names added 
 | A link to a screen that needs a session is opened with no session | Redirect to the landing page with "Start a new search to continue" **[P5]**. |
 | Back button used at a pending question gate | Returns to the same gate; the gate cannot be bypassed **[P5]**. |
 | Filters remove too many candidates | The system generates more silently; if it still cannot fill 3 cards, it shows a "Try again" message. |
-| A domain check fails or exceeds about 8 seconds | Card-level message with a retry. The chip is hidden until it resolves. |
+| A domain check fails or exceeds about 15 seconds | Card-level message with a retry. The chip is hidden until it resolves. |
 | Domain checks are slow | Card shows "Checking domains" and cards stay usable meanwhile. |
 | A button starts a wait (Generate names, Show more names, Continue on a question, Start comparing) | The pressed button shows its loading state (disabled, a wavy bar) and cannot be pressed again; the screen stays as it is (the cards on show are not replaced by placeholders); after about 300 ms a short status line appears beside it. A wait that opens another screen keeps the button loading until that screen is shown. |
 | "Show more" clicked repeatedly | Extra clicks ignored while a batch is generating. |
